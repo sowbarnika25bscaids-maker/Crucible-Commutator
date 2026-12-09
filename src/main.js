@@ -8,6 +8,7 @@ import { BrushSystem } from './gameplay/BrushSystem.js';
 import { MirrorSystem } from './gameplay/MirrorSystem.js';
 import { CircuitSimulator } from './gameplay/CircuitSimulator.js';
 import { BeamSystem } from './gameplay/BeamSystem.js';
+import { SlagSystem } from './gameplay/SlagSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -42,6 +43,7 @@ class MoltenSlagApp {
     this.mirrorSystem = null;
     this.circuitSimulator = null;
     this.beamSystem = null;
+    this.slagSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -186,6 +188,7 @@ class MoltenSlagApp {
     this.circuitSimulator.update(this.brushSystem, 0);
     this.beamSystem = BeamSystem.createLevel1Default();
     this.beamSystem.update(this.mirrorSystem, this.circuitSimulator.getCircuitState());
+    this.slagSystem = SlagSystem.createLevel1Default();
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -240,6 +243,7 @@ class MoltenSlagApp {
       this.mirrorSystem,
       this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null
     );
+    this.slagSystem?.reset();
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
@@ -257,6 +261,7 @@ class MoltenSlagApp {
     this.mirrorSystem = null;
     this.circuitSimulator = null;
     this.beamSystem = null;
+    this.slagSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -280,6 +285,7 @@ class MoltenSlagApp {
       this.mirrorSystem?.update(dt);
       this.circuitSimulator?.update(this.brushSystem, dt);
       this.beamSystem?.update(this.mirrorSystem, this.circuitSimulator?.getCircuitState() ?? null);
+      this.slagSystem?.update(dt);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
@@ -308,6 +314,7 @@ class MoltenSlagApp {
       hoveredSwitchId: this._hoveredSwitchId,
       circuit: this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null,
       beam: this.beamSystem ? this.beamSystem.getBeamState() : null,
+      slag: this.slagSystem ? this.slagSystem.getAllSlag() : null,
       alpha,
       pointer: this.input.pointer,
       elapsedSec

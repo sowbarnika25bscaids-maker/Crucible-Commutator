@@ -3,6 +3,7 @@ import { RotorRenderer } from './RotorRenderer.js';
 import { BrushRenderer } from './BrushRenderer.js';
 import { MirrorRenderer } from './MirrorRenderer.js';
 import { BeamRenderer } from './BeamRenderer.js';
+import { SlagRenderer } from './SlagRenderer.js';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
@@ -23,10 +24,12 @@ export class CanvasRenderer {
     this.brushRenderer = new BrushRenderer();
     this.mirrorRenderer = new MirrorRenderer();
     this.beamRenderer = new BeamRenderer();
+    this.slagRenderer = new SlagRenderer();
     this._dpr = 1;
     this._backingWidth = LOGICAL_WIDTH;
     this._backingHeight = LOGICAL_HEIGHT;
     this._reducedParticles = false;
+    this._stageAnimSec = 0;
 
     this._embers = this._createEmbers(48);
 
@@ -111,6 +114,7 @@ export class CanvasRenderer {
       hoveredSwitchId = null,
       circuit = null,
       beam = null,
+      slag = null,
       alpha = 0,
       pointer,
       elapsedSec
@@ -151,6 +155,7 @@ export class CanvasRenderer {
         hoveredSwitchId,
         circuit,
         beam,
+        slag,
         alpha,
         pointer,
         elapsedSec,
@@ -238,28 +243,37 @@ export class CanvasRenderer {
     hoveredSwitchId,
     circuit,
     beam,
+    slag,
     alpha,
     pointer,
     elapsedSec,
     isPaused
   ) {
+    if (!isPaused) {
+      this._stageAnimSec = elapsedSec;
+    }
+    const animSec = this._stageAnimSec;
+
     if (rotor) {
-      this._drawCircuitBusHighlight(ctx, rotor, circuit, elapsedSec);
-      this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, elapsedSec);
+      if (slag) {
+        this.slagRenderer.render(ctx, slag, { elapsedSec: animSec });
+      }
+      this._drawCircuitBusHighlight(ctx, rotor, circuit, animSec);
+      this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, animSec);
       if (brushes) {
         this.brushRenderer.render(ctx, rotor, brushes, {
           hoveredBrushId: isPaused ? null : hoveredBrushId,
-          elapsedSec
+          elapsedSec: animSec
         });
       }
       if (mirrors || switches) {
         this.mirrorRenderer.render(ctx, mirrors, switches, {
           hoveredSwitchId: isPaused ? null : hoveredSwitchId,
-          elapsedSec
+          elapsedSec: animSec
         });
       }
       if (beam) {
-        this.beamRenderer.render(ctx, beam, { elapsedSec });
+        this.beamRenderer.render(ctx, beam, { elapsedSec: animSec });
       }
     } else {
       this._drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused);
