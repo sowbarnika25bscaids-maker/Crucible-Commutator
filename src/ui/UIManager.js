@@ -43,6 +43,7 @@ export class UIManager {
     this.navCurrentTitle = document.getElementById('nav-current-title');
     this.gameHud = document.getElementById('game-hud');
     this.pausedModal = document.getElementById('screen-paused');
+    this.winModal = document.getElementById('screen-win');
 
     this.hudLevelName = document.getElementById('hud-level-name');
     this.hudTimer = document.getElementById('hud-timer');
@@ -54,11 +55,19 @@ export class UIManager {
     this.hudCircuitStabilityBar = document.getElementById('hud-circuit-stability-bar');
     this.hudPosContact = document.getElementById('hud-pos-contact');
     this.hudNegContact = document.getElementById('hud-neg-contact');
+    this.hudObjectiveProgress = document.getElementById('hud-objective-progress');
+    this.hudObjectiveBar = document.getElementById('hud-objective-bar');
+    this.hudObjectiveList = document.getElementById('hud-objective-list');
     this.hudControlHints = document.getElementById('hud-control-hints');
     this.hudPointerCoords = document.getElementById('hud-pointer-coords');
     this.pauseLevelSubtitle = document.getElementById('pause-level-subtitle');
+    this.winTitle = document.getElementById('win-title');
+    this.winLevelSubtitle = document.getElementById('win-level-subtitle');
+    this.winCompletionTime = document.getElementById('win-completion-time');
+    this.winObjectivesSummary = document.getElementById('win-objectives-summary');
 
     this._lastCircuitUiKey = '';
+    this._lastObjectiveUiKey = '';
 
     this._bindNavigationEvents();
     this._bindHudAndPauseEvents();
@@ -116,6 +125,14 @@ export class UIManager {
     document.getElementById('pause-btn-exit')?.addEventListener('click', () => {
       this.callbacks.onExitLevel?.();
     });
+
+    document.getElementById('win-btn-restart')?.addEventListener('click', () => {
+      this.callbacks.onRestartLevel?.();
+    });
+
+    document.getElementById('win-btn-exit')?.addEventListener('click', () => {
+      this.callbacks.onExitLevel?.();
+    });
   }
 
   /** Toggle control hint strip visibility from saved settings. */
@@ -131,11 +148,13 @@ export class UIManager {
 
     const isPlaying = state === AppStates.PLAYING;
     const isPaused = state === AppStates.PAUSED;
-    const isGameplay = isPlaying || isPaused;
+    const isWin = state === AppStates.WIN;
+    const isGameplay = isPlaying || isPaused || isWin;
 
     this.menuShell.classList.toggle('hidden', isGameplay);
     this.gameHud.classList.toggle('hidden', !isGameplay);
     this.pausedModal.classList.toggle('hidden', !isPaused);
+    this.winModal?.classList.toggle('hidden', !isWin);
 
     if (!isGameplay) {
       const showSubNav = state !== AppStates.MENU;
@@ -163,16 +182,26 @@ export class UIManager {
     if (this.pauseLevelSubtitle) {
       this.pauseLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
     }
+    if (this.winTitle) {
+      this.winTitle.textContent = `LEVEL ${meta.id} COMPLETE`;
+    }
+    if (this.winLevelSubtitle) {
+      this.winLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
+    }
+  }
+
+  _formatTimer(elapsedSec) {
+    const mins = Math.floor(elapsedSec / 60);
+    const secs = elapsedSec % 60;
+    const minStr = String(mins).padStart(2, '0');
+    const secStr = secs.toFixed(1).padStart(4, '0');
+    return `${minStr}:${secStr}`;
   }
 
   /** Update HUD timer, score placeholder, and logical pointer readout. */
   updateHud({ elapsedSec, score, pointer }) {
     if (this.hudTimer) {
-      const mins = Math.floor(elapsedSec / 60);
-      const secs = elapsedSec % 60;
-      const minStr = String(mins).padStart(2, '0');
-      const secStr = secs.toFixed(1).padStart(4, '0');
-      this.hudTimer.textContent = `${minStr}:${secStr}`;
+      this.hudTimer.textContent = this._formatTimer(elapsedSec);
     }
     if (this.hudScore) {
       this.hudScore.textContent = String(score).padStart(6, '0');
@@ -240,6 +269,59 @@ export class UIManager {
     if (this.hudNegContact) {
       this.hudNegContact.textContent = negActive ? 'ACTIVE' : 'NONE';
       this.hudNegContact.className = `contact-status ${negActive ? 'neg-on' : 'off'}`;
+    }
+  }
+
+  /** Update compact Level 1 Objective HUD panel only when objective state changes. */
+  updateObjectiveHud(objectives = [], progress = null) {
+    const list = objectives ?? [];
+    const totalCount = progress?.totalCount ?? list.length;
+    const completedCount = progress?.completedCount ?? list.filter((o) => o.completed).length;
+    const ratio = totalCount > 0 ? completedCount / totalCount : 0;
+
+    const cacheKey = `${completedCount}/${totalCount}|${list.map((o) => `${o.id}:${o.completed}`).join(',')}`;
+    if (cacheKey === this._lastObjectiveUiKey) return;
+    this._lastObjectiveUiKey = cacheKey;
+
+    if (this.hudObjectiveProgress) {
+      this.hudObjectiveProgress.textContent = `${completedCount} / ${totalCount}`;
+    }
+    if (this.hudObjectiveBar) {
+      this.hudObjectiveBar.style.width = `${Math.round(ratio * 100)}%`;
+    }
+    if (this.hudObjectiveList) {
+      this.hudObjectiveList.innerHTML = '';
+      for (const obj of list) {
+        const li = document.createElement('li');
+        li.className = `objective-item ${obj.completed ? 'done' : ''}`.trim();
+
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = obj.label;
+
+        const iconSpan = document.createElement('span');
+        iconSpan.className = 'objective-indicator';
+        iconSpan.textContent = obj.completed ? '✓' : '○';
+
+        li.append(labelSpan, iconSpan);
+        this.hudObjectiveList.appendChild(li);
+      }
+    }
+  }
+
+  /** Populate WIN summary modal before transitioning into WIN state. */
+  setWinSummary({ levelId, elapsedSec, progress }) {
+    const meta = getLevelMeta(levelId);
+    if (this.winTitle) {
+      this.winTitle.textContent = `LEVEL ${meta.id} COMPLETE`;
+    }
+    if (this.winLevelSubtitle) {
+      this.winLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
+    }
+    if (this.winCompletionTime) {
+      this.winCompletionTime.textContent = this._formatTimer(elapsedSec);
+    }
+    if (this.winObjectivesSummary && progress) {
+      this.winObjectivesSummary.textContent = `${progress.completedCount} / ${progress.totalCount}`;
     }
   }
 }

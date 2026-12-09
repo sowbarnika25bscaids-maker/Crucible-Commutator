@@ -58,39 +58,52 @@
         </div>
       </div>
 
-      <!-- Compact Left-Bay Circuit Telemetry Panel -->
-      <aside id="hud-circuit-panel" class="hud-panel hud-circuit-panel" aria-label="DC Circuit Telemetry">
-        <div class="circuit-panel-head">
-          <span class="hud-label">DC CIRCUIT MONITOR</span>
-          <span id="hud-circuit-state-pill" class="circuit-state-pill disconnected">DISCONNECTED</span>
-        </div>
+      <!-- Left-Bay Telemetry Stack (Circuit Monitor + Level Objectives) -->
+      <div class="hud-left-stack">
+        <aside id="hud-circuit-panel" class="hud-panel hud-circuit-panel" aria-label="DC Circuit Telemetry">
+          <div class="circuit-panel-head">
+            <span class="hud-label">DC CIRCUIT MONITOR</span>
+            <span id="hud-circuit-state-pill" class="circuit-state-pill disconnected">DISCONNECTED</span>
+          </div>
 
-        <div class="circuit-metric-row">
-          <span class="circuit-key">POWER OUTPUT</span>
-          <strong id="hud-circuit-power" class="circuit-val mono cyan">0 kW</strong>
-        </div>
-
-        <div class="circuit-stability-block">
           <div class="circuit-metric-row">
-            <span class="circuit-key">STABILITY</span>
-            <strong id="hud-circuit-stability" class="circuit-val mono">60%</strong>
+            <span class="circuit-key">POWER OUTPUT</span>
+            <strong id="hud-circuit-power" class="circuit-val mono cyan">0 kW</strong>
+          </div>
+
+          <div class="circuit-stability-block">
+            <div class="circuit-metric-row">
+              <span class="circuit-key">STABILITY</span>
+              <strong id="hud-circuit-stability" class="circuit-val mono">60%</strong>
+            </div>
+            <div class="circuit-bar-track">
+              <div id="hud-circuit-stability-bar" class="circuit-bar-fill" style="width: 60%;"></div>
+            </div>
+          </div>
+
+          <div class="circuit-contacts-grid">
+            <div class="circuit-contact-chip">
+              <span class="circuit-key">POS (+)</span>
+              <strong id="hud-pos-contact" class="contact-status off">NONE</strong>
+            </div>
+            <div class="circuit-contact-chip">
+              <span class="circuit-key">NEG (&minus;)</span>
+              <strong id="hud-neg-contact" class="contact-status off">NONE</strong>
+            </div>
+          </div>
+        </aside>
+
+        <aside id="hud-objective-panel" class="hud-panel hud-objective-panel" aria-label="Hall Objectives">
+          <div class="objective-panel-head">
+            <span class="hud-label">OBJECTIVES</span>
+            <strong id="hud-objective-progress" class="mono objective-progress-count">0 / 2</strong>
           </div>
           <div class="circuit-bar-track">
-            <div id="hud-circuit-stability-bar" class="circuit-bar-fill" style="width: 60%;"></div>
+            <div id="hud-objective-bar" class="circuit-bar-fill objective-bar-fill" style="width: 0%;"></div>
           </div>
-        </div>
-
-        <div class="circuit-contacts-grid">
-          <div class="circuit-contact-chip">
-            <span class="circuit-key">POS (+)</span>
-            <strong id="hud-pos-contact" class="contact-status off">NONE</strong>
-          </div>
-          <div class="circuit-contact-chip">
-            <span class="circuit-key">NEG (&minus;)</span>
-            <strong id="hud-neg-contact" class="contact-status off">NONE</strong>
-          </div>
-        </div>
-      </aside>
+          <ul id="hud-objective-list" class="objective-list"></ul>
+        </aside>
+      </div>
 
       <div id="hud-control-hints" class="hud-bottom-strip">
         <div class="hint-chip"><kbd>CLICK</kbd> / <kbd>1-4</kbd> Brush Station</div>
@@ -102,7 +115,7 @@
     </header>
 
     <!-- =========================================================
-         PAUSE MODAL OVERLAY
+         PAUSE & WIN MODAL OVERLAYS
          ========================================================= -->
     <section id="screen-paused" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="industrial-panel modal-card">
@@ -116,6 +129,31 @@
           <button id="pause-btn-restart" class="btn btn-mechanical" type="button">Instant Restart</button>
           <button id="pause-btn-settings" class="btn btn-mechanical" type="button">Settings</button>
           <button id="pause-btn-exit" class="btn btn-danger" type="button">Exit to Dashboard</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-win" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <div class="industrial-panel modal-card win-modal-card">
+        <div class="panel-header">
+          <span class="panel-tag win-tag">FOUNDRY HALL CLEARED</span>
+          <h2 id="win-title" class="panel-title">LEVEL 1 COMPLETE</h2>
+        </div>
+        <p class="panel-subtitle" id="win-level-subtitle">HALL 01 — Crucible Bay Alpha</p>
+        <p class="win-message">Direct current stabilized and crusted slag cleared.</p>
+        <div class="win-summary-grid">
+          <div class="win-stat-box">
+            <span class="hud-label">COMPLETION TIME</span>
+            <strong id="win-completion-time" class="hud-value mono cyan">00:00.0</strong>
+          </div>
+          <div class="win-stat-box">
+            <span class="hud-label">OBJECTIVES</span>
+            <strong id="win-objectives-summary" class="hud-value mono">2 / 2</strong>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="win-btn-restart" class="btn btn-primary" type="button">Restart Level</button>
+          <button id="win-btn-exit" class="btn btn-mechanical" type="button">Return to Dashboard</button>
         </div>
       </div>
     </section>

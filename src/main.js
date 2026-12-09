@@ -9,6 +9,7 @@ import { MirrorSystem } from './gameplay/MirrorSystem.js';
 import { CircuitSimulator } from './gameplay/CircuitSimulator.js';
 import { BeamSystem } from './gameplay/BeamSystem.js';
 import { SlagSystem } from './gameplay/SlagSystem.js';
+import { ObjectiveSystem } from './gameplay/ObjectiveSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -44,6 +45,7 @@ class MoltenSlagApp {
     this.circuitSimulator = null;
     this.beamSystem = null;
     this.slagSystem = null;
+    this.objectiveSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -115,7 +117,7 @@ class MoltenSlagApp {
         }
       }
 
-      if (code === 'KeyR' && (state === AppStates.PLAYING || state === AppStates.PAUSED)) {
+      if (code === 'KeyR' && (state === AppStates.PLAYING || state === AppStates.PAUSED || state === AppStates.WIN)) {
         this.restartLevel();
       }
 
@@ -189,6 +191,7 @@ class MoltenSlagApp {
     this.beamSystem = BeamSystem.createLevel1Default();
     this.beamSystem.update(this.mirrorSystem, this.circuitSimulator.getCircuitState());
     this.slagSystem = SlagSystem.createLevel1Default();
+    this.objectiveSystem = ObjectiveSystem.createLevel1Default(this.eventBus);
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -202,6 +205,10 @@ class MoltenSlagApp {
       pointer: this.input.pointer
     });
     this.uiManager.updateCircuitHud(this.circuitSimulator.getCircuitState());
+    this.uiManager.updateObjectiveHud(
+      this.objectiveSystem.getObjectives(),
+      this.objectiveSystem.getProgress()
+    );
     this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
   }
 
@@ -244,13 +251,18 @@ class MoltenSlagApp {
       this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null
     );
     this.slagSystem?.reset();
+    this.objectiveSystem?.reset();
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
       pointer: this.input.pointer
     });
     this.uiManager.updateCircuitHud(this.circuitSimulator?.getCircuitState() ?? null);
-    if (this.stateMachine.current === AppStates.PAUSED) {
+    this.uiManager.updateObjectiveHud(
+      this.objectiveSystem ? this.objectiveSystem.getObjectives() : [],
+      this.objectiveSystem ? this.objectiveSystem.getProgress() : null
+    );
+    if (this.stateMachine.current === AppStates.PAUSED || this.stateMachine.current === AppStates.WIN) {
       this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
     }
   }
@@ -262,19 +274,33 @@ class MoltenSlagApp {
     this.circuitSimulator = null;
     this.beamSystem = null;
     this.slagSystem = null;
+    this.objectiveSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
     this.canvas.style.cursor = 'default';
     this.uiManager.updateCircuitHud(null);
+    this.uiManager.updateObjectiveHud([], null);
     this.stateMachine.clearHistory();
     this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
+  }
+
+  _handleLevelWin() {
+    if (this.stateMachine.current !== AppStates.PLAYING || !this.objectiveSystem?.isComplete()) {
+      return;
+    }
+    this.uiManager.setWinSummary({
+      levelId: this.session.levelId,
+      elapsedSec: this.session.elapsedSec,
+      progress: this.objectiveSystem.getProgress()
+    });
+    this.stateMachine.transition(AppStates.WIN, { pushHistory: false });
   }
 
   update(dt) {
     const state = this.stateMachine.current;
 
-    if (state !== AppStates.PAUSED) {
+    if (state !== AppStates.PAUSED && state !== AppStates.WIN) {
       this.renderer.updateAmbient(dt);
     }
 
@@ -287,12 +313,25 @@ class MoltenSlagApp {
       const circuitState = this.circuitSimulator?.getCircuitState() ?? null;
       this.beamSystem?.update(this.mirrorSystem, circuitState);
       this.slagSystem?.update(dt, this.beamSystem?.getBeamState() ?? null, circuitState);
+      this.objectiveSystem?.update({
+        circuitState,
+        slagItems: this.slagSystem ? this.slagSystem.getAllSlag() : []
+      });
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
         pointer: this.input.pointer
       });
-      this.uiManager.updateCircuitHud(this.circuitSimulator?.getCircuitState() ?? null);
+      this.uiManager.updateCircuitHud(circuitState);
+      if (this.objectiveSystem) {
+        this.uiManager.updateObjectiveHud(
+          this.objectiveSystem.getObjectives(),
+          this.objectiveSystem.getProgress()
+        );
+        if (this.objectiveSystem.isComplete()) {
+          this._handleLevelWin();
+        }
+      }
     }
 
     this.input.endTick();
@@ -300,12 +339,12 @@ class MoltenSlagApp {
 
   render(alpha, elapsedSec) {
     const state = this.stateMachine.current;
-    const isPaused = state === AppStates.PAUSED;
-    const isGameScreen = state === AppStates.PLAYING || isPaused;
+    const isFrozen = state === AppStates.PAUSED || state === AppStates.WIN;
+    const isGameScreen = state === AppStates.PLAYING || isFrozen;
 
     this.renderer.render({
       isGameScreen,
-      isPaused,
+      isPaused: isFrozen,
       levelMeta: getLevelMeta(this.session.levelId),
       rotor: this.activeRotor,
       brushes: this.brushSystem ? this.brushSystem.getAllBrushes() : null,

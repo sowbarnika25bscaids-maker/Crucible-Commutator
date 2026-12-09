@@ -84,13 +84,83 @@
   color: var(--cyan-arc);
 }
 
-/* Compact Left-Bay DC Circuit Telemetry Panel */
-.hud-circuit-panel {
+/* Compact Left-Bay Telemetry Stack (Circuit Monitor + Objectives) */
+.hud-left-stack {
   align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   width: 228px;
+}
+
+.hud-circuit-panel {
+  width: 100%;
   gap: 10px;
   padding: 12px 14px;
   border-left: 3px solid var(--cyan-arc);
+}
+
+.hud-objective-panel {
+  width: 100%;
+  gap: 8px;
+  padding: 11px 14px;
+  border-left: 3px solid var(--success-green);
+}
+
+.objective-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.objective-progress-count {
+  font-size: 0.78rem;
+  color: var(--success-green);
+}
+
+.objective-bar-fill {
+  background: linear-gradient(90deg, var(--copper-primary), var(--success-green));
+}
+
+.objective-list {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.objective-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-steel);
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.objective-item.done {
+  border-color: rgba(46, 229, 157, 0.55);
+  background: rgba(46, 229, 157, 0.1);
+  color: var(--text-primary);
+}
+
+.objective-indicator {
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.objective-item.done .objective-indicator {
+  color: var(--success-green);
 }
 
 .circuit-panel-head {
@@ -218,8 +288,12 @@
 }
 
 @media (max-width: 900px) {
-  .hud-circuit-panel {
+  .hud-left-stack {
     width: 190px;
+  }
+
+  .hud-circuit-panel,
+  .hud-objective-panel {
     padding: 9px 10px;
     gap: 7px;
   }
@@ -254,4 +328,37 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* WIN Completion Modal Additions */
+.win-modal-card {
+  width: min(460px, 100%);
+}
+
+.win-tag {
+  color: var(--success-green);
+}
+
+.win-message {
+  margin: 0 0 18px;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+}
+
+.win-summary-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.win-stat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-steel);
+  border-radius: var(--radius-sm);
 }
