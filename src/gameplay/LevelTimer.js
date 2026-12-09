@@ -62,7 +62,7 @@ export class LevelTimer {
 
   /** Return true when remaining time is within the low-time warning threshold. */
   isLowTime() {
-    return this.remainingSec <= this.lowTimeThresholdSec;
+    return this.remainingSec <= this.lowTimeThresholdSec + 1e-6;
   }
 
   /** Return snapshot of timer telemetry. */
