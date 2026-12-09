@@ -96,7 +96,7 @@ export class SlagRenderer {
 
     ctx.font = '600 10.5px "Cascadia Mono", Consolas, monospace';
     const boxW = Math.max(122, ctx.measureText(badgeText).width + 20);
-    const boxY = radius + 14;
+    const boxY = slag.badgePosition === 'top' ? -(radius + 35) : radius + 14;
 
     ctx.fillStyle = 'rgba(11, 15, 21, 0.9)';
     ctx.strokeStyle = badgeBorder;

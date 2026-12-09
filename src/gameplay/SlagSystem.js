@@ -58,7 +58,8 @@ export class SlagSystem {
         active: cfg.active !== undefined ? Boolean(cfg.active) : true,
         intensity: 0,
         progress: 0,
-        seed: cfg.seed ?? (index + 1) * 1.37
+        seed: cfg.seed ?? (index + 1) * 1.37,
+        badgePosition: cfg.badgePosition === 'top' ? 'top' : 'bottom'
       };
       this._updateVisualMetrics(item);
       return item;
@@ -248,6 +249,7 @@ export class SlagSystem {
         coolingDuration: 3.5,
         requiredHeat: 2.0,
         heatRate: 1.0,
+        badgePosition: 'top',
         active: true
       }
     ]);
