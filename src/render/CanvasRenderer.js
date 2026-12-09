@@ -2,6 +2,7 @@ import { clamp } from '../core/MathUtils.js';
 import { RotorRenderer } from './RotorRenderer.js';
 import { BrushRenderer } from './BrushRenderer.js';
 import { MirrorRenderer } from './MirrorRenderer.js';
+import { BeamRenderer } from './BeamRenderer.js';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
@@ -21,6 +22,7 @@ export class CanvasRenderer {
     this.rotorRenderer = new RotorRenderer();
     this.brushRenderer = new BrushRenderer();
     this.mirrorRenderer = new MirrorRenderer();
+    this.beamRenderer = new BeamRenderer();
     this._dpr = 1;
     this._backingWidth = LOGICAL_WIDTH;
     this._backingHeight = LOGICAL_HEIGHT;
@@ -108,6 +110,7 @@ export class CanvasRenderer {
       switches = null,
       hoveredSwitchId = null,
       circuit = null,
+      beam = null,
       alpha = 0,
       pointer,
       elapsedSec
@@ -147,6 +150,7 @@ export class CanvasRenderer {
         switches,
         hoveredSwitchId,
         circuit,
+        beam,
         alpha,
         pointer,
         elapsedSec,
@@ -233,6 +237,7 @@ export class CanvasRenderer {
     switches,
     hoveredSwitchId,
     circuit,
+    beam,
     alpha,
     pointer,
     elapsedSec,
@@ -252,6 +257,9 @@ export class CanvasRenderer {
           hoveredSwitchId: isPaused ? null : hoveredSwitchId,
           elapsedSec
         });
+      }
+      if (beam) {
+        this.beamRenderer.render(ctx, beam, { elapsedSec });
       }
     } else {
       this._drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused);

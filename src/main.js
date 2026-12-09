@@ -7,6 +7,7 @@ import { CommutatorRotor } from './gameplay/CommutatorRotor.js';
 import { BrushSystem } from './gameplay/BrushSystem.js';
 import { MirrorSystem } from './gameplay/MirrorSystem.js';
 import { CircuitSimulator } from './gameplay/CircuitSimulator.js';
+import { BeamSystem } from './gameplay/BeamSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -40,6 +41,7 @@ class MoltenSlagApp {
     this.brushSystem = null;
     this.mirrorSystem = null;
     this.circuitSimulator = null;
+    this.beamSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -129,6 +131,7 @@ class MoltenSlagApp {
         }
         if (code === 'Space' && this.mirrorSystem) {
           this.mirrorSystem.toggleSwitch('switch-1');
+          this._syncBeamInstant();
         }
       }
     });
@@ -165,6 +168,7 @@ class MoltenSlagApp {
         if (now - this._lastSwitchClickMs < 40) return;
         this._lastSwitchClickMs = now;
         this.mirrorSystem.toggleSwitch(hitSwitch.id);
+        this._syncBeamInstant();
       }
     });
   }
@@ -180,6 +184,8 @@ class MoltenSlagApp {
     this.mirrorSystem = MirrorSystem.createLevel1Default();
     this.circuitSimulator = new CircuitSimulator({ eventBus: this.eventBus });
     this.circuitSimulator.update(this.brushSystem, 0);
+    this.beamSystem = BeamSystem.createLevel1Default();
+    this.beamSystem.update(this.mirrorSystem, this.circuitSimulator.getCircuitState());
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -199,7 +205,16 @@ class MoltenSlagApp {
   _syncCircuitInstant() {
     if (!this.circuitSimulator) return;
     this.circuitSimulator.update(this.brushSystem, 0);
+    this.beamSystem?.update(this.mirrorSystem, this.circuitSimulator.getCircuitState());
     this.uiManager.updateCircuitHud(this.circuitSimulator.getCircuitState());
+  }
+
+  _syncBeamInstant() {
+    if (!this.beamSystem) return;
+    this.beamSystem.update(
+      this.mirrorSystem,
+      this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null
+    );
   }
 
   togglePause() {
@@ -220,6 +235,11 @@ class MoltenSlagApp {
     this.mirrorSystem?.reset();
     this.circuitSimulator?.reset();
     this.circuitSimulator?.update(this.brushSystem, 0);
+    this.beamSystem?.reset();
+    this.beamSystem?.update(
+      this.mirrorSystem,
+      this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null
+    );
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
@@ -236,6 +256,7 @@ class MoltenSlagApp {
     this.brushSystem = null;
     this.mirrorSystem = null;
     this.circuitSimulator = null;
+    this.beamSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -258,6 +279,7 @@ class MoltenSlagApp {
       this.brushSystem?.update(this.activeRotor, dt);
       this.mirrorSystem?.update(dt);
       this.circuitSimulator?.update(this.brushSystem, dt);
+      this.beamSystem?.update(this.mirrorSystem, this.circuitSimulator?.getCircuitState() ?? null);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
@@ -285,6 +307,7 @@ class MoltenSlagApp {
       switches: this.mirrorSystem ? this.mirrorSystem.getAllSwitches() : null,
       hoveredSwitchId: this._hoveredSwitchId,
       circuit: this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null,
+      beam: this.beamSystem ? this.beamSystem.getBeamState() : null,
       alpha,
       pointer: this.input.pointer,
       elapsedSec
