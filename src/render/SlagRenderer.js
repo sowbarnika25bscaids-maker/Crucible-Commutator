@@ -21,6 +21,11 @@ const STATE_BADGE_STYLE = Object.freeze({
     text: 'CRUSTED',
     color: '#9aa7ba',
     border: '#46556e'
+  }),
+  [SlagStates.CLEARED]: Object.freeze({
+    text: 'CLEARED',
+    color: '#2ee59d',
+    border: 'rgba(46, 229, 157, 0.7)'
   })
 });
 
@@ -45,7 +50,19 @@ export class SlagRenderer {
   }
 
   _renderSlagItem(ctx, slag, elapsedSec) {
-    const { x, y, radius, state, progress, intensity, seed, label } = slag;
+    const {
+      x,
+      y,
+      radius,
+      state,
+      progress,
+      intensity,
+      heatRatio = 0,
+      isHeating = false,
+      clearTimer = 0,
+      seed,
+      label
+    } = slag;
 
     ctx.save();
     ctx.translate(x, y);
@@ -56,27 +73,40 @@ export class SlagRenderer {
       this._drawMolten(ctx, radius, intensity, seed, elapsedSec);
     } else if (state === SlagStates.COOLING) {
       this._drawCooling(ctx, radius, progress, intensity, seed, elapsedSec);
+    } else if (state === SlagStates.CRUSTED) {
+      this._drawCrusted(ctx, radius, seed, heatRatio, isHeating, elapsedSec);
     } else {
-      this._drawCrusted(ctx, radius, seed);
+      this._drawCleared(ctx, radius, clearTimer);
     }
 
     // Upright compact lifecycle badge below the slag zone
     const style = STATE_BADGE_STYLE[state] ?? STATE_BADGE_STYLE[SlagStates.CRUSTED];
-    const badgeText = `${label} • ${style.text}`;
+    let badgeText = `${label} • ${style.text}`;
+    let badgeColor = style.color;
+    let badgeBorder = style.border;
+
+    if (state === SlagStates.CRUSTED && (isHeating || heatRatio > 0)) {
+      const pct = Math.round(heatRatio * 100);
+      badgeText = isHeating ? `${label} • HEATING ${pct}%` : `${label} • CRUSTED ${pct}%`;
+      if (isHeating) {
+        badgeColor = '#ff9f1c';
+        badgeBorder = 'rgba(255, 159, 28, 0.85)';
+      }
+    }
 
     ctx.font = '600 10.5px "Cascadia Mono", Consolas, monospace';
     const boxW = Math.max(122, ctx.measureText(badgeText).width + 20);
     const boxY = radius + 14;
 
     ctx.fillStyle = 'rgba(11, 15, 21, 0.9)';
-    ctx.strokeStyle = style.border;
+    ctx.strokeStyle = badgeBorder;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.roundRect(-boxW * 0.5, boxY, boxW, 21, 4);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = style.color;
+    ctx.fillStyle = badgeColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(badgeText, 0, boxY + 10.5);
@@ -214,26 +244,38 @@ export class SlagRenderer {
     ctx.restore();
   }
 
-  _drawCrusted(ctx, radius, seed) {
+  _drawCrusted(ctx, radius, seed, heatRatio = 0, isHeating = false, elapsedSec = 0) {
+    // Active beam-heating thermal aura
+    if (isHeating || heatRatio > 0) {
+      const pulse = isHeating ? 0.85 + Math.sin(elapsedSec * 15) * 0.15 : 0.7;
+      const aura = ctx.createRadialGradient(0, 0, radius * 0.25, 0, 0, radius * 1.38);
+      aura.addColorStop(0, `rgba(255, 130, 32, ${(0.15 + heatRatio * 0.45) * pulse})`);
+      aura.addColorStop(1, 'rgba(255, 84, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.38, 0, TAU);
+      ctx.fill();
+    }
+
     // Hard shadow under solid crust
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     this._buildOrganicPolygon(ctx, radius * 1.02, seed + 0.1, 12, 0.16);
     ctx.fill();
 
-    // Solid dark matte basalt/slag crust
+    // Solid dark matte basalt/slag crust gradually warming internally with heatRatio
     this._buildOrganicPolygon(ctx, radius * 0.96, seed, 12, 0.16);
     const crustGrad = ctx.createRadialGradient(-6, -6, 4, 0, 0, radius);
-    crustGrad.addColorStop(0, '#363b45');
+    crustGrad.addColorStop(0, heatRatio > 0.2 ? '#59342a' : '#363b45');
     crustGrad.addColorStop(0.65, '#22252d');
     crustGrad.addColorStop(1, '#14161c');
     ctx.fillStyle = crustGrad;
     ctx.fill();
 
-    ctx.strokeStyle = '#4a5568';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isHeating ? '#ff9f1c' : (heatRatio > 0 ? '#9e5332' : '#4a5568');
+    ctx.lineWidth = isHeating ? 2.4 : 2;
     ctx.stroke();
 
-    // Hardened surface fissures & faint dead-ember seams
+    // Hardened surface fissures glowing hotter as heatRatio increases
     ctx.save();
     ctx.clip();
     ctx.strokeStyle = '#0b0d12';
@@ -241,10 +283,74 @@ export class SlagRenderer {
     this._traceCrackNetwork(ctx, radius, seed);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(110, 44, 34, 0.45)';
-    ctx.lineWidth = 1;
+    if (heatRatio > 0) {
+      const crackAlpha = 0.35 + heatRatio * 0.65;
+      ctx.strokeStyle = heatRatio > 0.65
+        ? `rgba(255, 224, 130, ${crackAlpha})`
+        : `rgba(255, 118, 36, ${crackAlpha})`;
+      ctx.lineWidth = 1.2 + heatRatio * 1.4;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(110, 44, 34, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Clean radial heat progress ring around the crust
+    if (heatRatio > 0) {
+      ctx.strokeStyle = 'rgba(255, 183, 3, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 6, 0, TAU);
+      ctx.stroke();
+
+      ctx.strokeStyle = isHeating ? '#ffd166' : '#ff8811';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 6, -Math.PI / 2, -Math.PI / 2 + TAU * heatRatio);
+      ctx.stroke();
+    }
+  }
+
+  _drawCleared(ctx, radius, clearTimer) {
+    // One-shot shatter / vaporization ring immediately after reaching CLEARED
+    if (clearTimer < 0.75) {
+      const t = clearTimer / 0.75;
+      const shockR = radius * (0.9 + t * 0.75);
+      ctx.strokeStyle = `rgba(46, 229, 157, ${(1 - t) * 0.85})`;
+      ctx.lineWidth = 3 * (1 - t) + 0.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, shockR, 0, TAU);
+      ctx.stroke();
+    }
+
+    // Distinct cool cleared deck zone (not molten)
+    ctx.fillStyle = 'rgba(14, 22, 26, 0.68)';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.88, 0, TAU);
+    ctx.fill();
+
+    ctx.save();
+    ctx.setLineDash([7, 6]);
+    ctx.strokeStyle = 'rgba(46, 229, 157, 0.48)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.88, 0, TAU);
     ctx.stroke();
     ctx.restore();
+
+    // Clean check emblem indicating hazard is cleared
+    ctx.strokeStyle = '#2ee59d';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-11, 1);
+    ctx.lineTo(-3, 9);
+    ctx.lineTo(12, -8);
+    ctx.stroke();
   }
 
   _traceCrackNetwork(ctx, radius, seed) {

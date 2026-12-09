@@ -284,8 +284,9 @@ class MoltenSlagApp {
       this.brushSystem?.update(this.activeRotor, dt);
       this.mirrorSystem?.update(dt);
       this.circuitSimulator?.update(this.brushSystem, dt);
-      this.beamSystem?.update(this.mirrorSystem, this.circuitSimulator?.getCircuitState() ?? null);
-      this.slagSystem?.update(dt);
+      const circuitState = this.circuitSimulator?.getCircuitState() ?? null;
+      this.beamSystem?.update(this.mirrorSystem, circuitState);
+      this.slagSystem?.update(dt, this.beamSystem?.getBeamState() ?? null, circuitState);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
