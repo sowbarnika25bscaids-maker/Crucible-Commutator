@@ -308,9 +308,18 @@ export class SlagRenderer {
       ctx.strokeStyle = isHeating ? '#ffd166' : '#ff8811';
       ctx.lineWidth = 3;
       ctx.lineCap = 'round';
+      const heatAngle = -Math.PI / 2 + TAU * heatRatio;
       ctx.beginPath();
-      ctx.arc(0, 0, radius + 6, -Math.PI / 2, -Math.PI / 2 + TAU * heatRatio);
+      ctx.arc(0, 0, radius + 6, -Math.PI / 2, heatAngle);
       ctx.stroke();
+
+      const markerX = Math.cos(heatAngle) * (radius + 6);
+      const markerY = Math.sin(heatAngle) * (radius + 6);
+      const markerPulse = isHeating ? 0.8 + Math.sin(elapsedSec * 12) * 0.2 : 1;
+      ctx.fillStyle = `rgba(255, 247, 224, ${markerPulse})`;
+      ctx.beginPath();
+      ctx.arc(markerX, markerY, isHeating ? 3.2 : 2.4, 0, TAU);
+      ctx.fill();
     }
   }
 

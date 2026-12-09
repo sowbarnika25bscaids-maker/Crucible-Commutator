@@ -113,6 +113,29 @@
   gap: 10px;
   padding: 12px 14px;
   border-left: 3px solid var(--cyan-arc);
+  transition: border-left-color 220ms ease, box-shadow 220ms ease;
+}
+
+.hud-circuit-panel[data-state="DISCONNECTED"] {
+  border-left-color: var(--border-steel-bright);
+}
+
+.hud-circuit-panel[data-state="POSITIVE_ONLY"] {
+  border-left-color: var(--amber-heat);
+}
+
+.hud-circuit-panel[data-state="NEGATIVE_ONLY"] {
+  border-left-color: var(--cyan-arc);
+}
+
+.hud-circuit-panel[data-state="VALID_DC"] {
+  border-left-color: var(--success-green);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 14px rgba(46, 229, 157, 0.16);
+}
+
+.hud-circuit-panel[data-state="SHORT_CIRCUIT"] {
+  border-left-color: var(--danger-red);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 59, 78, 0.18);
 }
 
 .hud-objective-panel {
@@ -197,6 +220,7 @@
   border: 1px solid var(--border-steel);
   background: var(--bg-recessed);
   color: var(--text-secondary);
+  transition: color 220ms ease, background-color 220ms ease, border-color 220ms ease;
 }
 
 .circuit-state-pill.valid {
@@ -205,10 +229,16 @@
   color: var(--success-green);
 }
 
-.circuit-state-pill.partial {
+.circuit-state-pill.positive-only {
   border-color: rgba(255, 159, 28, 0.65);
   background: rgba(255, 159, 28, 0.14);
   color: var(--amber-heat);
+}
+
+.circuit-state-pill.negative-only {
+  border-color: rgba(56, 232, 255, 0.65);
+  background: rgba(56, 232, 255, 0.12);
+  color: var(--cyan-arc);
 }
 
 .circuit-state-pill.disconnected {
@@ -238,6 +268,16 @@
 
 .circuit-val {
   font-size: 0.92rem;
+  transition: color 220ms ease, text-shadow 220ms ease;
+}
+
+.circuit-val.power-on {
+  color: var(--success-green);
+  text-shadow: 0 0 10px rgba(46, 229, 157, 0.55);
+}
+
+.hud-value.circuit-short {
+  color: var(--danger-red);
 }
 
 .circuit-stability-block {

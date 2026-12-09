@@ -30,6 +30,10 @@ export class CanvasRenderer {
     this._backingHeight = LOGICAL_HEIGHT;
     this._reducedParticles = false;
     this._stageAnimSec = 0;
+    this._gameplayEffectsActive = false;
+    this._previousCircuitState = null;
+    this._circuitTransitionKind = 0;
+    this._circuitTransitionAt = 0;
 
     this._embers = this._createEmbers(48);
 
@@ -119,6 +123,10 @@ export class CanvasRenderer {
       pointer,
       elapsedSec
     } = viewModel;
+
+    if (!isGameScreen && this._gameplayEffectsActive) {
+      this.resetGameplayEffects();
+    }
 
     // Reset transform and clear backing store
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -255,10 +263,27 @@ export class CanvasRenderer {
     const animSec = this._stageAnimSec;
 
     if (rotor) {
+      this._gameplayEffectsActive = true;
+      const circuitState = circuit?.state ?? 'DISCONNECTED';
+      if (circuitState !== this._previousCircuitState) {
+        this._circuitTransitionKind = circuitState === 'VALID_DC'
+          ? 1
+          : this._previousCircuitState === 'VALID_DC' ? -1 : 0;
+        this._circuitTransitionAt = animSec;
+        this._previousCircuitState = circuitState;
+      }
+
       if (slag) {
         this.slagRenderer.render(ctx, slag, { elapsedSec: animSec });
       }
-      this._drawCircuitBusHighlight(ctx, rotor, circuit, animSec);
+      this._drawCircuitBusHighlight(
+        ctx,
+        rotor,
+        circuit,
+        animSec,
+        this._circuitTransitionKind,
+        animSec - this._circuitTransitionAt
+      );
       this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, animSec);
       if (brushes) {
         this.brushRenderer.render(ctx, rotor, brushes, {
@@ -273,7 +298,10 @@ export class CanvasRenderer {
         });
       }
       if (beam) {
-        this.beamRenderer.render(ctx, beam, { elapsedSec: animSec });
+        this.beamRenderer.render(ctx, beam, {
+          elapsedSec: animSec,
+          reducedParticles: this._reducedParticles
+        });
       }
     } else {
       this._drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused);
@@ -300,10 +328,17 @@ export class CanvasRenderer {
     }
   }
 
-  _drawCircuitBusHighlight(ctx, rotor, circuit, elapsedSec) {
+  _drawCircuitBusHighlight(
+    ctx,
+    rotor,
+    circuit,
+    elapsedSec,
+    transitionKind = 0,
+    transitionAge = Infinity
+  ) {
     if (!circuit) return;
     const { state } = circuit;
-    let color = 'rgba(70, 85, 110, 0.22)';
+    let color = 'rgba(122, 136, 158, 0.32)';
     let width = 3;
 
     if (state === 'VALID_DC') {
@@ -315,10 +350,10 @@ export class CanvasRenderer {
       color = `rgba(255, 59, 78, ${pulse})`;
       width = 5;
     } else if (state === 'POSITIVE_ONLY') {
-      color = 'rgba(255, 183, 3, 0.45)';
+      color = `rgba(255, 183, 3, ${0.42 + Math.sin(elapsedSec * 5) * 0.08})`;
       width = 3.5;
     } else if (state === 'NEGATIVE_ONLY') {
-      color = 'rgba(56, 232, 255, 0.45)';
+      color = `rgba(56, 232, 255, ${0.42 + Math.sin(elapsedSec * 5) * 0.08})`;
       width = 3.5;
     }
 
@@ -328,7 +363,57 @@ export class CanvasRenderer {
     ctx.beginPath();
     ctx.arc(rotor.x, rotor.y, rotor.radius + 21, 0, Math.PI * 2);
     ctx.stroke();
+
+    ctx.setLineDash(state === 'DISCONNECTED' ? [3, 8] : [10, 12]);
+    ctx.lineDashOffset = state === 'VALID_DC' ? -(elapsedSec * 30) : 0;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = state === 'VALID_DC' ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.arc(rotor.x, rotor.y, rotor.radius + 27, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (state === 'VALID_DC') {
+      const nodeCount = this._reducedParticles ? 1 : 3;
+      for (let i = 0; i < nodeCount; i += 1) {
+        const angle = ((elapsedSec * 1.2 + i / nodeCount) % 1) * Math.PI * 2;
+        ctx.fillStyle = '#d7ffe8';
+        ctx.beginPath();
+        ctx.arc(
+          rotor.x + Math.cos(angle) * (rotor.radius + 27),
+          rotor.y + Math.sin(angle) * (rotor.radius + 27),
+          this._reducedParticles ? 2 : 2.6,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+    }
+
+    if (transitionKind !== 0 && transitionAge >= 0 && transitionAge < 0.65) {
+      const progress = transitionAge / 0.65;
+      const alpha = Math.sin(progress * Math.PI) * 0.72;
+      const radius = rotor.radius + 25 + progress * 54;
+      ctx.strokeStyle = transitionKind > 0
+        ? `rgba(46, 229, 157, ${alpha})`
+        : `rgba(154, 167, 186, ${alpha})`;
+      ctx.lineWidth = 2.5 * (1 - progress) + 0.5;
+      ctx.beginPath();
+      ctx.arc(rotor.x, rotor.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     ctx.restore();
+  }
+
+  resetGameplayEffects() {
+    this._gameplayEffectsActive = false;
+    this._previousCircuitState = null;
+    this._circuitTransitionKind = 0;
+    this._circuitTransitionAt = 0;
+    this.brushRenderer.reset();
+    this.mirrorRenderer.reset();
+    this.beamRenderer.reset();
   }
 
   _drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused) {

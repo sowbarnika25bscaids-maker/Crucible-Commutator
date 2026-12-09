@@ -7,6 +7,14 @@ import { TAU, degToRad } from '../core/MathUtils.js';
  * 8-step orientation cues, smooth 45-degree rotation, and switch feedback.
  */
 export class MirrorRenderer {
+  constructor() {
+    this._visualStates = new Map();
+  }
+
+  reset() {
+    this._visualStates.clear();
+  }
+
   /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {Array<Object>} mirrors
@@ -20,12 +28,10 @@ export class MirrorRenderer {
       return;
     }
 
-    const switchMap = new Map((switches ?? []).map((sw) => [sw.id, sw]));
-
     // 1. Draw armored control conduits connecting each switch to its linked mirror(s)
     if (mirrors) {
       for (const mirror of mirrors) {
-        const linkedSwitch = mirror.linkedSwitchId ? switchMap.get(mirror.linkedSwitchId) : null;
+        const linkedSwitch = this._getLinkedSwitch(switches, mirror.linkedSwitchId);
         if (linkedSwitch) {
           this._drawConduit(ctx, linkedSwitch, mirror);
         }
@@ -42,10 +48,51 @@ export class MirrorRenderer {
     // 3. Draw mirror panels
     if (mirrors) {
       for (const mirror of mirrors) {
-        const linkedSwitch = mirror.linkedSwitchId ? switchMap.get(mirror.linkedSwitchId) : null;
-        this._drawMirror(ctx, mirror, linkedSwitch);
+        const linkedSwitch = this._getLinkedSwitch(switches, mirror.linkedSwitchId);
+        this._drawMirror(
+          ctx,
+          mirror,
+          linkedSwitch,
+          this._getSettleAge(mirror, elapsedSec)
+        );
       }
     }
+  }
+
+  _getLinkedSwitch(switches, switchId) {
+    if (!switchId || !switches) return null;
+    for (const sw of switches) {
+      if (sw.id === switchId) return sw;
+    }
+    return null;
+  }
+
+  _getSettleAge(mirror, elapsedSec) {
+    let visualState = this._visualStates.get(mirror.id);
+    if (!visualState) {
+      visualState = {
+        stepIndex: mirror.stepIndex,
+        wasAnimating: mirror.animationProgress < 1,
+        settledAt: -Infinity
+      };
+      this._visualStates.set(mirror.id, visualState);
+    } else {
+      if (visualState.stepIndex !== mirror.stepIndex) {
+        visualState.stepIndex = mirror.stepIndex;
+        visualState.wasAnimating = mirror.animationProgress < 1;
+        if (!visualState.wasAnimating) {
+          visualState.settledAt = elapsedSec;
+        }
+      }
+
+      if (mirror.animationProgress < 1) {
+        visualState.wasAnimating = true;
+      } else if (visualState.wasAnimating) {
+        visualState.wasAnimating = false;
+        visualState.settledAt = elapsedSec;
+      }
+    }
+    return elapsedSec - visualState.settledAt;
   }
 
   _drawConduit(ctx, sw, mirror) {
@@ -72,7 +119,7 @@ export class MirrorRenderer {
     ctx.restore();
   }
 
-  _drawMirror(ctx, mirror, linkedSwitch) {
+  _drawMirror(ctx, mirror, linkedSwitch, settleAge) {
     const { x, y, radius, visualAngle, stepIndex, currentAngleDeg, animationProgress, active } = mirror;
     const isAnimating = animationProgress < 1;
     const isPulsing = isAnimating || (linkedSwitch && linkedSwitch.pulseTimer > 0.12);
@@ -96,6 +143,18 @@ export class MirrorRenderer {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    if (settleAge >= 0 && settleAge < 0.42) {
+      const progress = settleAge / 0.42;
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.strokeStyle = '#9bf4ff';
+      ctx.lineWidth = 2.5 * (1 - progress) + 0.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, outerR + 3 + progress * 12, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 8 discrete 45° orientation tick markers around the housing ring
     for (let i = 0; i < MIRROR_STEP_COUNT; i += 1) {
@@ -132,6 +191,15 @@ export class MirrorRenderer {
     ctx.roundRect(-12, -radius * 0.68, 12, radius * 1.36, 3);
     ctx.fill();
     ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(224, 159, 62, 0.75)';
+    ctx.lineWidth = 1;
+    for (let i = -1; i <= 1; i += 1) {
+      ctx.beginPath();
+      ctx.moveTo(-11, i * 14 - 5);
+      ctx.lineTo(-2, i * 14 + 5);
+      ctx.stroke();
+    }
 
     // Copper structural backing brace
     ctx.fillStyle = '#9e6223';

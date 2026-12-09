@@ -1,3 +1,4 @@
+import { clamp } from '../core/MathUtils.js';
 import { TAU } from '../core/MathUtils.js';
 
 /**
@@ -5,33 +6,89 @@ import { TAU } from '../core/MathUtils.js';
  * reflection points, and active/inactive circuit-gated visual states.
  */
 export class BeamRenderer {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this._enabled = false;
+    this._lastSegments = null;
+    this._lastReflectionPoints = null;
+    this._fadeSegments = null;
+    this._fadeReflectionPoints = null;
+    this._activationAt = 0;
+    this._fadeAt = -Infinity;
+  }
+
   /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {Object | null} beamState
    * @param {Object} [options]
    * @param {number} [options.elapsedSec=0]
+   * @param {boolean} [options.reducedParticles=false]
    */
-  render(ctx, beamState, { elapsedSec = 0 } = {}) {
+  render(ctx, beamState, { elapsedSec = 0, reducedParticles = false } = {}) {
     if (!beamState || !beamState.emitter) return;
 
     const { enabled, emitter, segments, reflectionPoints } = beamState;
+    const isActive = Boolean(enabled && segments && segments.length > 0);
 
-    // 1. Render active energy beam path (or inactive sightline stub)
-    if (enabled && segments && segments.length > 0) {
-      this._drawBeamSegments(ctx, segments, elapsedSec);
-      this._drawReflectionPoints(ctx, reflectionPoints, segments, elapsedSec);
+    if (isActive) {
+      if (!this._enabled) {
+        this._activationAt = elapsedSec;
+        this._fadeSegments = null;
+        this._fadeReflectionPoints = null;
+      }
+      this._enabled = true;
+      this._lastSegments = segments;
+      this._lastReflectionPoints = reflectionPoints;
+
+      const activationAlpha = clamp((elapsedSec - this._activationAt) / 0.12, 0, 1);
+      this._drawBeamSegments(ctx, segments, elapsedSec, activationAlpha, reducedParticles);
+      this._drawReflectionPoints(
+        ctx,
+        reflectionPoints,
+        segments,
+        elapsedSec,
+        activationAlpha
+      );
+      this._drawEmitter(ctx, emitter, true, elapsedSec, activationAlpha);
     } else {
-      this._drawInactiveGuide(ctx, emitter);
-    }
+      if (this._enabled) {
+        this._enabled = false;
+        this._fadeSegments = this._lastSegments;
+        this._fadeReflectionPoints = this._lastReflectionPoints;
+        this._fadeAt = elapsedSec;
+      }
 
-    // 2. Render industrial arc emitter housing on top of ray origin
-    this._drawEmitter(ctx, emitter, enabled, elapsedSec);
+      const fadeAge = elapsedSec - this._fadeAt;
+      const fadeAlpha = this._fadeSegments && fadeAge < 0.22
+        ? 1 - clamp(fadeAge / 0.22, 0, 1)
+        : 0;
+      if (fadeAlpha > 0) {
+        this._drawBeamSegments(ctx, this._fadeSegments, elapsedSec, fadeAlpha, reducedParticles);
+        this._drawReflectionPoints(
+          ctx,
+          this._fadeReflectionPoints,
+          this._fadeSegments,
+          elapsedSec,
+          fadeAlpha
+        );
+      } else {
+        this._fadeSegments = null;
+        this._fadeReflectionPoints = null;
+      }
+
+      this._drawInactiveGuide(ctx, emitter);
+      this._drawEmitter(ctx, emitter, false, elapsedSec, fadeAlpha);
+    }
   }
 
-  _drawBeamSegments(ctx, segments, elapsedSec) {
+  _drawBeamSegments(ctx, segments, elapsedSec, alpha, reducedParticles) {
     const pulse = 0.88 + Math.sin(elapsedSec * 16) * 0.12;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -61,13 +118,33 @@ export class BeamRenderer {
     tracePath();
     ctx.stroke();
 
+    const beadCount = reducedParticles ? 1 : 2;
+    for (const seg of segments) {
+      const dx = seg.x2 - seg.x1;
+      const dy = seg.y2 - seg.y1;
+      for (let i = 0; i < beadCount; i += 1) {
+        const progress = (elapsedSec * 0.72 + i / beadCount) % 1;
+        ctx.fillStyle = '#fff7e0';
+        ctx.beginPath();
+        ctx.arc(
+          seg.x1 + dx * progress,
+          seg.y1 + dy * progress,
+          reducedParticles ? 2 : 2.5,
+          0,
+          TAU
+        );
+        ctx.fill();
+      }
+    }
+
     ctx.restore();
   }
 
-  _drawReflectionPoints(ctx, reflectionPoints, segments, elapsedSec) {
+  _drawReflectionPoints(ctx, reflectionPoints, segments, elapsedSec, alpha) {
     const pulse = 0.85 + Math.sin(elapsedSec * 18) * 0.15;
 
     ctx.save();
+    ctx.globalAlpha = alpha;
     for (const pt of reflectionPoints ?? []) {
       if (pt.reflected) {
         // Bright reflection flare on mirror glass
@@ -133,7 +210,7 @@ export class BeamRenderer {
     ctx.restore();
   }
 
-  _drawEmitter(ctx, emitter, enabled, elapsedSec) {
+  _drawEmitter(ctx, emitter, enabled, elapsedSec, energyAlpha) {
     const angle = Math.atan2(emitter.direction.y, emitter.direction.x);
     const pulse = enabled ? 0.85 + Math.sin(elapsedSec * 8) * 0.15 : 0.4;
 
@@ -141,9 +218,9 @@ export class BeamRenderer {
     ctx.translate(emitter.x, emitter.y);
 
     // Outer ambient glow when energized by VALID_DC
-    if (enabled) {
+    if (enabled || energyAlpha > 0) {
       const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
-      aura.addColorStop(0, `rgba(255, 152, 42, ${0.42 * pulse})`);
+      aura.addColorStop(0, `rgba(255, 152, 42, ${0.42 * pulse * energyAlpha})`);
       aura.addColorStop(1, 'rgba(255, 107, 26, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();

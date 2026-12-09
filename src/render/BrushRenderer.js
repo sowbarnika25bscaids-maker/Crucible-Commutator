@@ -40,6 +40,14 @@ const STATUS_STYLE = Object.freeze({
  * and upright status badges for each segment type.
  */
 export class BrushRenderer {
+  constructor() {
+    this._visualStates = new Map();
+  }
+
+  reset() {
+    this._visualStates.clear();
+  }
+
   /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {import('../gameplay/CommutatorRotor.js').CommutatorRotor} rotor
@@ -53,11 +61,22 @@ export class BrushRenderer {
 
     for (const brush of brushes) {
       const isHovered = brush.id === hoveredBrushId;
-      this._renderSingleBrush(ctx, rotor, brush, isHovered, elapsedSec);
+      let visualState = this._visualStates.get(brush.id);
+      if (!visualState) {
+        visualState = {
+          engaged: brush.engaged,
+          changedAt: -Infinity
+        };
+        this._visualStates.set(brush.id, visualState);
+      } else if (visualState.engaged !== brush.engaged) {
+        visualState.engaged = brush.engaged;
+        visualState.changedAt = elapsedSec;
+      }
+      this._renderSingleBrush(ctx, rotor, brush, isHovered, elapsedSec, visualState);
     }
   }
 
-  _renderSingleBrush(ctx, rotor, brush, isHovered, elapsedSec) {
+  _renderSingleBrush(ctx, rotor, brush, isHovered, elapsedSec, visualState) {
     const style = brush.engaged
       ? (STATUS_STYLE[brush.contactStatus] ?? STATUS_STYLE[BrushContactStatus.NONE])
       : STATUS_STYLE[BrushContactStatus.NONE];
@@ -91,6 +110,19 @@ export class BrushRenderer {
     ctx.moveTo(armStart + 4, 0);
     ctx.lineTo(mountOuter - 10, 0);
     ctx.stroke();
+
+    const transitionAge = elapsedSec - visualState.changedAt;
+    if (transitionAge >= 0 && transitionAge < 0.32) {
+      const progress = transitionAge / 0.32;
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.strokeStyle = brush.engaged ? style.color : '#9aa7ba';
+      ctx.lineWidth = 2 * (1 - progress) + 0.5;
+      ctx.beginPath();
+      ctx.arc(tipX + 11, 0, 15 + progress * 18, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 2. Copper contact tip / shoe
     const shoeGrad = ctx.createLinearGradient(tipX, -11, tipX + 22, 11);

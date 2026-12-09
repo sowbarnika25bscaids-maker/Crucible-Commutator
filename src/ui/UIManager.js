@@ -251,12 +251,19 @@ export class UIManager {
     if (state === 'VALID_DC') {
       pillClass = 'valid';
       topTextClass = 'cyan';
-    } else if (state === 'POSITIVE_ONLY' || state === 'NEGATIVE_ONLY') {
-      pillClass = 'partial';
+    } else if (state === 'POSITIVE_ONLY') {
+      pillClass = 'positive-only';
       topTextClass = 'amber';
+    } else if (state === 'NEGATIVE_ONLY') {
+      pillClass = 'negative-only';
+      topTextClass = 'cyan';
     } else if (state === 'SHORT_CIRCUIT') {
       pillClass = 'short';
-      topTextClass = 'amber';
+      topTextClass = 'circuit-short';
+    }
+
+    if (this.hudCircuitPanel) {
+      this.hudCircuitPanel.dataset.state = state;
     }
 
     if (this.hudDcStatus) {
@@ -271,6 +278,7 @@ export class UIManager {
 
     if (this.hudCircuitPower) {
       this.hudCircuitPower.textContent = `${power} kW`;
+      this.hudCircuitPower.classList.toggle('power-on', power > 0);
     }
 
     if (this.hudCircuitStability) {

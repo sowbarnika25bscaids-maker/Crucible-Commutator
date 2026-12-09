@@ -194,6 +194,7 @@ class MoltenSlagApp {
   launchLevel(levelId) {
     if (!this.saveManager.isLevelUnlocked(levelId)) return;
 
+    this.renderer.resetGameplayEffects();
     this.session.levelId = Number(levelId);
     this.session.score = 0;
     this.activeRotor = CommutatorRotor.createLevel1Default(LOGICAL_WIDTH * 0.5, 374);
@@ -272,6 +273,7 @@ class MoltenSlagApp {
     this.objectiveSystem?.reset();
     this.levelTimer?.reset(DEFAULT_LEVEL_TIME_LIMIT_SEC);
     this.collisionSystem?.reset();
+    this.renderer.resetGameplayEffects();
     this.uiManager.updateHud({
       remainingSec: this.levelTimer ? this.levelTimer.remainingSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
       isLowTime: this.levelTimer ? this.levelTimer.isLowTime() : false,
@@ -290,6 +292,7 @@ class MoltenSlagApp {
   }
 
   exitLevel() {
+    this.renderer.resetGameplayEffects();
     this.activeRotor = null;
     this.brushSystem = null;
     this.mirrorSystem = null;
