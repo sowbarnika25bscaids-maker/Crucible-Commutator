@@ -31,9 +31,9 @@
         </div>
 
         <div class="hud-telemetry-cluster">
-          <div class="hud-panel hud-metric">
-            <span class="hud-label">ELAPSED TIME</span>
-            <strong id="hud-timer" class="hud-value mono">00:00.0</strong>
+          <div id="hud-timer-card" class="hud-panel hud-metric">
+            <span class="hud-label">TIME REMAINING</span>
+            <strong id="hud-timer" class="hud-value mono">02:00.0</strong>
           </div>
           <div class="hud-panel hud-metric">
             <span class="hud-label">OUTPUT SCORE</span>
@@ -115,7 +115,7 @@
     </header>
 
     <!-- =========================================================
-         PAUSE & WIN MODAL OVERLAYS
+         PAUSE, WIN & LOSE MODAL OVERLAYS
          ========================================================= -->
     <section id="screen-paused" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="industrial-panel modal-card">
@@ -154,6 +154,31 @@
         <div class="modal-actions">
           <button id="win-btn-restart" class="btn btn-primary" type="button">Restart Level</button>
           <button id="win-btn-exit" class="btn btn-mechanical" type="button">Return to Dashboard</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-lose" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="lose-title">
+      <div class="industrial-panel modal-card lose-modal-card">
+        <div class="panel-header">
+          <span class="panel-tag lose-tag">SHIFT FAILURE</span>
+          <h2 id="lose-title" class="panel-title">TIME EXPIRED</h2>
+        </div>
+        <p class="panel-subtitle lose-subtitle">THE FOUNDRY SHIFT HAS FAILED</p>
+        <p class="win-message" id="lose-level-subtitle">HALL 01 — Crucible Bay Alpha</p>
+        <div class="win-summary-grid">
+          <div class="win-stat-box">
+            <span class="hud-label">ELAPSED TIME</span>
+            <strong id="lose-elapsed-time" class="hud-value mono amber">02:00.0</strong>
+          </div>
+          <div class="win-stat-box">
+            <span class="hud-label">OBJECTIVES</span>
+            <strong id="lose-objectives-summary" class="hud-value mono">0 / 2</strong>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="lose-btn-retry" class="btn btn-primary" type="button">Retry Level</button>
+          <button id="lose-btn-exit" class="btn btn-mechanical" type="button">Return to Dashboard</button>
         </div>
       </div>
     </section>

@@ -44,8 +44,10 @@ export class UIManager {
     this.gameHud = document.getElementById('game-hud');
     this.pausedModal = document.getElementById('screen-paused');
     this.winModal = document.getElementById('screen-win');
+    this.loseModal = document.getElementById('screen-lose');
 
     this.hudLevelName = document.getElementById('hud-level-name');
+    this.hudTimerCard = document.getElementById('hud-timer-card');
     this.hudTimer = document.getElementById('hud-timer');
     this.hudScore = document.getElementById('hud-score');
     this.hudDcStatus = document.getElementById('hud-dc-status');
@@ -65,6 +67,9 @@ export class UIManager {
     this.winLevelSubtitle = document.getElementById('win-level-subtitle');
     this.winCompletionTime = document.getElementById('win-completion-time');
     this.winObjectivesSummary = document.getElementById('win-objectives-summary');
+    this.loseLevelSubtitle = document.getElementById('lose-level-subtitle');
+    this.loseElapsedTime = document.getElementById('lose-elapsed-time');
+    this.loseObjectivesSummary = document.getElementById('lose-objectives-summary');
 
     this._lastCircuitUiKey = '';
     this._lastObjectiveUiKey = '';
@@ -133,6 +138,14 @@ export class UIManager {
     document.getElementById('win-btn-exit')?.addEventListener('click', () => {
       this.callbacks.onExitLevel?.();
     });
+
+    document.getElementById('lose-btn-retry')?.addEventListener('click', () => {
+      this.callbacks.onRestartLevel?.();
+    });
+
+    document.getElementById('lose-btn-exit')?.addEventListener('click', () => {
+      this.callbacks.onExitLevel?.();
+    });
   }
 
   /** Toggle control hint strip visibility from saved settings. */
@@ -149,12 +162,14 @@ export class UIManager {
     const isPlaying = state === AppStates.PLAYING;
     const isPaused = state === AppStates.PAUSED;
     const isWin = state === AppStates.WIN;
-    const isGameplay = isPlaying || isPaused || isWin;
+    const isLose = state === AppStates.LOSE;
+    const isGameplay = isPlaying || isPaused || isWin || isLose;
 
     this.menuShell.classList.toggle('hidden', isGameplay);
     this.gameHud.classList.toggle('hidden', !isGameplay);
     this.pausedModal.classList.toggle('hidden', !isPaused);
     this.winModal?.classList.toggle('hidden', !isWin);
+    this.loseModal?.classList.toggle('hidden', !isLose);
 
     if (!isGameplay) {
       const showSubNav = state !== AppStates.MENU;
@@ -188,20 +203,27 @@ export class UIManager {
     if (this.winLevelSubtitle) {
       this.winLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
     }
+    if (this.loseLevelSubtitle) {
+      this.loseLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
+    }
   }
 
-  _formatTimer(elapsedSec) {
-    const mins = Math.floor(elapsedSec / 60);
-    const secs = elapsedSec % 60;
+  _formatTimer(seconds) {
+    const safeSec = Math.max(0, Number(seconds) || 0);
+    const mins = Math.floor(safeSec / 60);
+    const secs = safeSec % 60;
     const minStr = String(mins).padStart(2, '0');
     const secStr = secs.toFixed(1).padStart(4, '0');
     return `${minStr}:${secStr}`;
   }
 
-  /** Update HUD timer, score placeholder, and logical pointer readout. */
-  updateHud({ elapsedSec, score, pointer }) {
+  /** Update HUD countdown timer, low-time warning, score placeholder, and pointer readout. */
+  updateHud({ remainingSec = 120, isLowTime = false, score = 0, pointer }) {
     if (this.hudTimer) {
-      this.hudTimer.textContent = this._formatTimer(elapsedSec);
+      this.hudTimer.textContent = this._formatTimer(remainingSec);
+    }
+    if (this.hudTimerCard) {
+      this.hudTimerCard.classList.toggle('low-time', Boolean(isLowTime));
     }
     if (this.hudScore) {
       this.hudScore.textContent = String(score).padStart(6, '0');
@@ -322,6 +344,20 @@ export class UIManager {
     }
     if (this.winObjectivesSummary && progress) {
       this.winObjectivesSummary.textContent = `${progress.completedCount} / ${progress.totalCount}`;
+    }
+  }
+
+  /** Populate LOSE summary modal before transitioning into LOSE state. */
+  setLoseSummary({ levelId, elapsedSec, progress }) {
+    const meta = getLevelMeta(levelId);
+    if (this.loseLevelSubtitle) {
+      this.loseLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
+    }
+    if (this.loseElapsedTime) {
+      this.loseElapsedTime.textContent = this._formatTimer(elapsedSec);
+    }
+    if (this.loseObjectivesSummary && progress) {
+      this.loseObjectivesSummary.textContent = `${progress.completedCount} / ${progress.totalCount}`;
     }
   }
 }

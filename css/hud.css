@@ -37,6 +37,21 @@
   border-left: 3px solid var(--molten-orange);
 }
 
+.hud-metric.low-time {
+  border-color: rgba(255, 59, 78, 0.85);
+  border-left: 3px solid var(--danger-red);
+  background: rgba(45, 14, 20, 0.92);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 14px rgba(255, 59, 78, 0.25);
+}
+
+.hud-metric.low-time .hud-label {
+  color: #ff8e99;
+}
+
+.hud-metric.low-time .hud-value {
+  color: var(--danger-red);
+}
+
 .hud-telemetry-cluster {
   display: flex;
   align-items: center;
@@ -330,13 +345,27 @@
   gap: 10px;
 }
 
-/* WIN Completion Modal Additions */
-.win-modal-card {
+/* WIN & LOSE Modal Additions */
+.win-modal-card,
+.lose-modal-card {
   width: min(460px, 100%);
 }
 
 .win-tag {
   color: var(--success-green);
+}
+
+.lose-tag {
+  color: var(--danger-red);
+}
+
+.lose-modal-card::before {
+  background: linear-gradient(90deg, transparent, var(--danger-red), var(--molten-orange), transparent);
+}
+
+.lose-subtitle {
+  color: #ff99a4;
+  letter-spacing: 0.08em;
 }
 
 .win-message {

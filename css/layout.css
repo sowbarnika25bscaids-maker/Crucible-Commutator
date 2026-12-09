@@ -65,10 +65,11 @@ body {
   background: #0b0e14;
 }
 
-/* When playing, paused, or won, preserve exact 16:9 framing inside viewport */
+/* When playing, paused, won, or lost, preserve exact 16:9 framing inside viewport */
 .app-root[data-state="PLAYING"] #game-canvas,
 .app-root[data-state="PAUSED"] #game-canvas,
-.app-root[data-state="WIN"] #game-canvas {
+.app-root[data-state="WIN"] #game-canvas,
+.app-root[data-state="LOSE"] #game-canvas {
   width: min(100vw, calc(100vh * 16 / 9));
   height: min(100vh, calc(100vw * 9 / 16));
   border: 1px solid var(--border-steel);
