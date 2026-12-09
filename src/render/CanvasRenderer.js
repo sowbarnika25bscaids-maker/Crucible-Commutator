@@ -1,12 +1,13 @@
 import { clamp } from '../core/MathUtils.js';
+import { RotorRenderer } from './RotorRenderer.js';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
 
 /**
  * DPR-aware HTML5 Canvas renderer operating on a fixed 1280x720 logical stage.
- * Renders the industrial foundry ambient backdrop on menus and a calibrated
- * foundry hall standby scene during gameplay.
+ * Renders the industrial foundry ambient backdrop on menus and active
+ * foundry hall machinery during gameplay.
  */
 export class CanvasRenderer {
   /**
@@ -15,6 +16,7 @@ export class CanvasRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.rotorRenderer = new RotorRenderer();
     this._dpr = 1;
     this._backingWidth = LOGICAL_WIDTH;
     this._backingHeight = LOGICAL_HEIGHT;
@@ -91,7 +93,7 @@ export class CanvasRenderer {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const { isGameScreen, isPaused, levelMeta, pointer, elapsedSec } = viewModel;
+    const { isGameScreen, isPaused, levelMeta, rotor, alpha = 0, pointer, elapsedSec } = viewModel;
 
     // Reset transform and clear backing store
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -117,7 +119,7 @@ export class CanvasRenderer {
     this._drawEmbers(ctx);
 
     if (isGameScreen) {
-      this._drawGameplayPlaceholderStage(ctx, levelMeta, pointer, elapsedSec, isPaused);
+      this._drawGameplayStage(ctx, levelMeta, rotor, alpha, pointer, elapsedSec, isPaused);
     }
   }
 
@@ -189,7 +191,35 @@ export class CanvasRenderer {
     }
   }
 
-  _drawGameplayPlaceholderStage(ctx, levelMeta, pointer, elapsedSec, isPaused) {
+  _drawGameplayStage(ctx, levelMeta, rotor, alpha, pointer, elapsedSec, isPaused) {
+    if (rotor) {
+      this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, elapsedSec);
+    } else {
+      this._drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused);
+    }
+
+    // Logical pointer reticle when pointer is inside the stage
+    if (pointer && pointer.isInside && !isPaused) {
+      ctx.save();
+      ctx.translate(pointer.x, pointer.y);
+      ctx.strokeStyle = pointer.isDown ? '#ff6b1a' : '#38e8ff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, pointer.isDown ? 10 : 14, 0, Math.PI * 2);
+      ctx.moveTo(-20, 0);
+      ctx.lineTo(-8, 0);
+      ctx.moveTo(8, 0);
+      ctx.lineTo(20, 0);
+      ctx.moveTo(0, -20);
+      ctx.lineTo(0, -8);
+      ctx.moveTo(0, 8);
+      ctx.lineTo(0, 20);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused) {
     const cx = LOGICAL_WIDTH * 0.5;
     const cy = LOGICAL_HEIGHT * 0.52;
 
@@ -260,26 +290,6 @@ export class CanvasRenderer {
     ctx.fillText('LOGICAL STAGE 1280x720 • PHASE 2 ENGINE SHELL', 0, 38);
 
     ctx.restore();
-
-    // Logical pointer reticle when pointer is inside the stage
-    if (pointer && pointer.isInside && !isPaused) {
-      ctx.save();
-      ctx.translate(pointer.x, pointer.y);
-      ctx.strokeStyle = pointer.isDown ? '#ff6b1a' : '#38e8ff';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, pointer.isDown ? 10 : 14, 0, Math.PI * 2);
-      ctx.moveTo(-20, 0);
-      ctx.lineTo(-8, 0);
-      ctx.moveTo(8, 0);
-      ctx.lineTo(20, 0);
-      ctx.moveTo(0, -20);
-      ctx.lineTo(0, -8);
-      ctx.moveTo(0, 8);
-      ctx.lineTo(0, 20);
-      ctx.stroke();
-      ctx.restore();
-    }
   }
 
   destroy() {

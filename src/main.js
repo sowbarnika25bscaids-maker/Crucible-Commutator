@@ -3,6 +3,7 @@ import { GameLoop } from './core/GameLoop.js';
 import { StateMachine, AppStates } from './core/StateMachine.js';
 import { InputManager } from './core/InputManager.js';
 import { CanvasRenderer, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './render/CanvasRenderer.js';
+import { CommutatorRotor } from './gameplay/CommutatorRotor.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -32,6 +33,7 @@ class MoltenSlagApp {
       elapsedSec: 0,
       score: 0
     };
+    this.activeRotor = null;
 
     const initialSettings = this.saveManager.getSettings();
     this.renderer.setReducedParticles(initialSettings.reducedParticles);
@@ -106,6 +108,7 @@ class MoltenSlagApp {
     this.session.levelId = Number(levelId);
     this.session.elapsedSec = 0;
     this.session.score = 0;
+    this.activeRotor = CommutatorRotor.createLevel1Default(LOGICAL_WIDTH * 0.5, 374);
 
     this.stateMachine.clearHistory();
     this.uiManager.setActiveLevel(this.session.levelId);
@@ -129,6 +132,7 @@ class MoltenSlagApp {
   restartLevel() {
     this.session.elapsedSec = 0;
     this.session.score = 0;
+    this.activeRotor?.reset();
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
@@ -140,6 +144,7 @@ class MoltenSlagApp {
   }
 
   exitLevel() {
+    this.activeRotor = null;
     this.stateMachine.clearHistory();
     this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
   }
@@ -153,6 +158,7 @@ class MoltenSlagApp {
 
     if (state === AppStates.PLAYING) {
       this.session.elapsedSec += dt;
+      this.activeRotor?.update(dt);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
@@ -163,7 +169,7 @@ class MoltenSlagApp {
     this.input.endTick();
   }
 
-  render(_alpha, elapsedSec) {
+  render(alpha, elapsedSec) {
     const state = this.stateMachine.current;
     const isPaused = state === AppStates.PAUSED;
     const isGameScreen = state === AppStates.PLAYING || isPaused;
@@ -172,6 +178,8 @@ class MoltenSlagApp {
       isGameScreen,
       isPaused,
       levelMeta: getLevelMeta(this.session.levelId),
+      rotor: this.activeRotor,
+      alpha,
       pointer: this.input.pointer,
       elapsedSec
     });
