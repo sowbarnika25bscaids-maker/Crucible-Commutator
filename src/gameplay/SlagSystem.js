@@ -229,8 +229,9 @@ export class SlagSystem {
   }
 
   /**
-   * Level 1 test configuration: one slag hazard in the open lower-left foundry bay,
-   * clear of rotor, brushes, mirror, switch, emitter, and HUD panels.
+   * Level 1 configuration: one slag hazard at (950, 230) along the 270°
+   * reflected beam path from Mirror M1 (1035, 315) -> (774, 54), clear of
+   * rotor, brushes, mirror, switch, emitter, and HUD panels.
    * @returns {SlagSystem}
    */
   static createLevel1Default() {
@@ -238,8 +239,8 @@ export class SlagSystem {
       {
         id: 'slag-1',
         label: 'SLAG-1',
-        x: 225,
-        y: 515,
+        x: 950,
+        y: 230,
         radius: 44,
         initialState: SlagStates.TELEGRAPH,
         telegraphDuration: 2.5,
