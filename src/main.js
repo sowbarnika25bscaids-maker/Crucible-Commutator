@@ -1,0 +1,183 @@
+import { EventBus } from './core/EventBus.js';
+import { GameLoop } from './core/GameLoop.js';
+import { StateMachine, AppStates } from './core/StateMachine.js';
+import { InputManager } from './core/InputManager.js';
+import { CanvasRenderer, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './render/CanvasRenderer.js';
+import { SaveManager } from './storage/SaveManager.js';
+import { getLevelMeta } from './levels/CampaignRegistry.js';
+import { UIManager } from './ui/UIManager.js';
+import { MenuController } from './ui/MenuController.js';
+import { SettingsController } from './ui/SettingsController.js';
+import { StatsController } from './ui/StatsController.js';
+
+/**
+ * Main application bootstrap: wires core engine, persistence, rendering,
+ * and UI controllers while keeping simulation strictly separated from UI.
+ */
+class MoltenSlagApp {
+  constructor() {
+    this.canvas = document.getElementById('game-canvas');
+    if (!this.canvas) {
+      throw new Error('Required #game-canvas element not found.');
+    }
+
+    this.eventBus = new EventBus();
+    this.saveManager = new SaveManager();
+    this.stateMachine = new StateMachine(this.eventBus, AppStates.MENU);
+    this.input = new InputManager(this.canvas, this.eventBus, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    this.renderer = new CanvasRenderer(this.canvas);
+
+    this.session = {
+      levelId: 1,
+      elapsedSec: 0,
+      score: 0
+    };
+
+    const initialSettings = this.saveManager.getSettings();
+    this.renderer.setReducedParticles(initialSettings.reducedParticles);
+
+    this.uiManager = new UIManager(this.stateMachine, this.eventBus, this.saveManager, {
+      onTogglePause: () => this.togglePause(),
+      onRestartLevel: () => this.restartLevel(),
+      onExitLevel: () => this.exitLevel()
+    });
+
+    this.menuController = new MenuController(
+      this.stateMachine,
+      this.eventBus,
+      this.saveManager,
+      (levelId) => this.launchLevel(levelId)
+    );
+    this.settingsController = new SettingsController(this.eventBus, this.saveManager);
+    this.statsController = new StatsController(this.eventBus, this.saveManager);
+
+    this.loop = new GameLoop({
+      fixedDt: 1 / 60,
+      update: (dt) => this.update(dt),
+      render: (alpha, elapsedSec) => this.render(alpha, elapsedSec)
+    });
+
+    this._bindGlobalEvents();
+    this.uiManager.syncToState(this.stateMachine.current);
+    this.loop.start();
+  }
+
+  _bindGlobalEvents() {
+    this.eventBus.on('settings:changed', (settings) => {
+      this.renderer.setReducedParticles(settings.reducedParticles);
+    });
+
+    this.eventBus.on('state:changed', ({ nextState }) => {
+      // Ensure canvas backing store matches new CSS layout dimensions on state switch
+      requestAnimationFrame(() => this.renderer.resize());
+      this.loop.setPaused(false);
+
+      if (nextState === AppStates.PAUSED) {
+        this.uiManager.updateHud({
+          elapsedSec: this.session.elapsedSec,
+          score: this.session.score,
+          pointer: this.input.pointer
+        });
+      }
+    });
+
+    this.eventBus.on('input:keydown', ({ code }) => {
+      const state = this.stateMachine.current;
+
+      if (code === 'Escape' || code === 'KeyP') {
+        if (state === AppStates.PLAYING || state === AppStates.PAUSED) {
+          this.togglePause();
+          return;
+        }
+        if (code === 'Escape' && state !== AppStates.MENU) {
+          this.stateMachine.back();
+        }
+      }
+
+      if (code === 'KeyR' && (state === AppStates.PLAYING || state === AppStates.PAUSED)) {
+        this.restartLevel();
+      }
+    });
+  }
+
+  launchLevel(levelId) {
+    if (!this.saveManager.isLevelUnlocked(levelId)) return;
+
+    this.session.levelId = Number(levelId);
+    this.session.elapsedSec = 0;
+    this.session.score = 0;
+
+    this.stateMachine.clearHistory();
+    this.uiManager.setActiveLevel(this.session.levelId);
+    this.uiManager.updateHud({
+      elapsedSec: 0,
+      score: 0,
+      pointer: this.input.pointer
+    });
+    this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
+  }
+
+  togglePause() {
+    const state = this.stateMachine.current;
+    if (state === AppStates.PLAYING) {
+      this.stateMachine.transition(AppStates.PAUSED, { pushHistory: false });
+    } else if (state === AppStates.PAUSED) {
+      this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
+    }
+  }
+
+  restartLevel() {
+    this.session.elapsedSec = 0;
+    this.session.score = 0;
+    this.uiManager.updateHud({
+      elapsedSec: 0,
+      score: 0,
+      pointer: this.input.pointer
+    });
+    if (this.stateMachine.current === AppStates.PAUSED) {
+      this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
+    }
+  }
+
+  exitLevel() {
+    this.stateMachine.clearHistory();
+    this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
+  }
+
+  update(dt) {
+    const state = this.stateMachine.current;
+
+    if (state !== AppStates.PAUSED) {
+      this.renderer.updateAmbient(dt);
+    }
+
+    if (state === AppStates.PLAYING) {
+      this.session.elapsedSec += dt;
+      this.uiManager.updateHud({
+        elapsedSec: this.session.elapsedSec,
+        score: this.session.score,
+        pointer: this.input.pointer
+      });
+    }
+
+    this.input.endTick();
+  }
+
+  render(_alpha, elapsedSec) {
+    const state = this.stateMachine.current;
+    const isPaused = state === AppStates.PAUSED;
+    const isGameScreen = state === AppStates.PLAYING || isPaused;
+
+    this.renderer.render({
+      isGameScreen,
+      isPaused,
+      levelMeta: getLevelMeta(this.session.levelId),
+      pointer: this.input.pointer,
+      elapsedSec
+    });
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.__moltenSlagApp = new MoltenSlagApp();
+});

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Molten-Slag Commutator</title>
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/menus.css" />
+  <link rel="stylesheet" href="./css/hud.css" />
+</head>
+<body>
+  <div id="app-root" class="app-root" data-state="MENU">
+    <!-- Persistent Foundry Stage Canvas (ambient behind menus, 1280x720 framed in gameplay) -->
+    <div id="stage-viewport" class="stage-viewport">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Molten-Slag Commutator Arena"></canvas>
+    </div>
+
+    <!-- Ambient Atmospheric Vignette & Scanline Overlay -->
+    <div class="ambient-vignette" aria-hidden="true"></div>
+
+    <!-- =========================================================
+         GAMEPLAY HUD OVERLAY (Visible in PLAYING & PAUSED)
+         ========================================================= -->
+    <header id="game-hud" class="hud-layer hidden" aria-label="Foundry Operations HUD">
+      <div class="hud-top-bar">
+        <div class="hud-panel hud-level-badge">
+          <span class="hud-label">ACTIVE HALL</span>
+          <strong id="hud-level-name" class="hud-value">HALL 01 // CRUCIBLE BAY ALPHA</strong>
+        </div>
+
+        <div class="hud-telemetry-cluster">
+          <div class="hud-panel hud-metric">
+            <span class="hud-label">ELAPSED TIME</span>
+            <strong id="hud-timer" class="hud-value mono">00:00.0</strong>
+          </div>
+          <div class="hud-panel hud-metric">
+            <span class="hud-label">OUTPUT SCORE</span>
+            <strong id="hud-score" class="hud-value mono cyan">000,000</strong>
+          </div>
+          <div class="hud-panel hud-metric">
+            <span class="hud-label">DC BUS STATUS</span>
+            <strong class="hud-value amber">STANDBY</strong>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="hud-btn-restart" class="btn btn-mechanical btn-sm" type="button" title="Instant Restart (R)">
+            <span class="btn-glyph">&#8635;</span> RESTART
+          </button>
+          <button id="hud-btn-pause" class="btn btn-mechanical btn-sm" type="button" title="Pause (Esc / P)">
+            <span class="btn-glyph">&#10074;&#10074;</span> PAUSE
+          </button>
+          <button id="hud-btn-exit" class="btn btn-danger btn-sm" type="button" title="Exit to Dashboard">
+            EXIT
+          </button>
+        </div>
+      </div>
+
+      <div id="hud-control-hints" class="hud-bottom-strip">
+        <div class="hint-chip"><kbd>CLICK</kbd> / <kbd>1-4</kbd> Brush Station</div>
+        <div class="hint-chip"><kbd>SPACE</kbd> Toggle Mirror Switch (45&deg;)</div>
+        <div class="hint-chip"><kbd>R</kbd> Instant Restart</div>
+        <div class="hint-chip"><kbd>ESC</kbd> Pause</div>
+        <div class="hint-chip hint-coords">PTR <span id="hud-pointer-coords" class="mono">640, 360</span></div>
+      </div>
+    </header>
+
+    <!-- =========================================================
+         PAUSE MODAL OVERLAY
+         ========================================================= -->
+    <section id="screen-paused" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="industrial-panel modal-card">
+        <div class="panel-header">
+          <span class="panel-tag">OPERATIONS SUSPENDED</span>
+          <h2 id="pause-title" class="panel-title">FOUNDRY PAUSED</h2>
+        </div>
+        <p class="panel-subtitle" id="pause-level-subtitle">Hall 01 — Crucible Bay Alpha</p>
+        <div class="modal-actions">
+          <button id="pause-btn-resume" class="btn btn-primary" type="button">Resume Shift</button>
+          <button id="pause-btn-restart" class="btn btn-mechanical" type="button">Instant Restart</button>
+          <button id="pause-btn-settings" class="btn btn-mechanical" type="button">Settings</button>
+          <button id="pause-btn-exit" class="btn btn-danger" type="button">Exit to Dashboard</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         MENU SHELL & SCREEN ROUTER
+         ========================================================= -->
+    <main id="menu-shell" class="menu-shell">
+      <!-- Persistent Sub-Screen Top Navigation Bar (hidden on Main Menu) -->
+      <nav id="subscreen-nav" class="subscreen-nav hidden" aria-label="Section Navigation">
+        <button id="nav-btn-back" class="btn btn-mechanical btn-back" type="button">
+          <span class="btn-glyph">&larr;</span> BACK
+        </button>
+        <div class="nav-breadcrumb">
+          <span class="nav-brand-mini">MOLTEN-SLAG COMMUTATOR</span>
+          <span class="nav-sep">//</span>
+          <span id="nav-current-title" class="nav-current">DASHBOARD</span>
+        </div>
+        <div class="nav-quick-links">
+          <button class="btn btn-ghost btn-sm" data-nav="MENU" type="button">Main Menu</button>
+          <button class="btn btn-ghost btn-sm" data-nav="DASHBOARD" type="button">Dashboard</button>
+          <button class="btn btn-ghost btn-sm" data-nav="LEVEL_SELECT" type="button">Levels</button>
+          <button class="btn btn-ghost btn-sm" data-nav="SETTINGS" type="button">Settings</button>
+        </div>
+      </nav>
+
+      <!-- 1. MAIN MENU -->
+      <section id="screen-menu" class="screen-view active" aria-labelledby="main-title">
+        <div class="main-menu-layout">
+          <div class="brand-hero">
+            <div class="emblem-ring" aria-hidden="true">
+              <svg viewBox="0 0 120 120" class="commutator-svg">
+                <circle cx="60" cy="60" r="52" class="svg-outer-ring" />
+                <circle cx="60" cy="60" r="38" class="svg-copper-seg" stroke-dasharray="32 10" />
+                <circle cx="60" cy="60" r="22" class="svg-core-ring" />
+                <line x1="60" y1="4" x2="60" y2="24" class="svg-brush" />
+                <line x1="60" y1="96" x2="60" y2="116" class="svg-brush" />
+                <line x1="4" y1="60" x2="24" y2="60" class="svg-arc" />
+                <line x1="96" y1="60" x2="116" y2="60" class="svg-arc" />
+              </svg>
+            </div>
+            <div class="brand-copy">
+              <span class="foundry-eyebrow">SECTOR 09 // HIGH-AMPERAGE SMELTING OPERATIONS</span>
+              <h1 id="main-title" class="game-title">
+                MOLTEN-SLAG<br /><span class="title-accent">COMMUTATOR</span>
+              </h1>
+              <p class="game-tagline">
+                Hold direct current steady across spinning commutator rings. Toggle 45&deg; mirror relays. Outmaneuver hardening slag crusts.
+              </p>
+            </div>
+          </div>
+
+          <div class="industrial-panel menu-command-deck">
+            <div class="deck-header">
+              <span class="panel-tag">CONTROL TERMINAL</span>
+              <span class="status-pill online"><span class="pulse-dot"></span> BUS READY</span>
+            </div>
+            <div class="menu-button-stack">
+              <button id="menu-btn-play" class="btn btn-primary btn-lg" type="button">
+                <span>Play Campaign</span>
+                <span class="btn-meta">OPERATIONS DASHBOARD</span>
+              </button>
+              <button id="menu-btn-levels" class="btn btn-mechanical" type="button">
+                <span>Level Selection</span>
+                <span class="btn-meta">10 FOUNDRY HALLS</span>
+              </button>
+              <div class="menu-split-row">
+                <button id="menu-btn-stats" class="btn btn-mechanical" type="button">Statistics</button>
+                <button id="menu-btn-settings" class="btn btn-mechanical" type="button">Settings</button>
+              </div>
+              <div class="menu-split-row">
+                <button id="menu-btn-howto" class="btn btn-mechanical" type="button">How to Play</button>
+                <button id="menu-btn-credits" class="btn btn-mechanical" type="button">Credits</button>
+              </div>
+            </div>
+            <div class="deck-footer">
+              <span>ENGINE: 1280&times;720 FIXED 60HZ</span>
+              <span>BUILD: PHASE 2 SHELL</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. CAMPAIGN DASHBOARD -->
+      <section id="screen-dashboard" class="screen-view hidden" aria-labelledby="dashboard-title">
+        <div class="dashboard-grid">
+          <div class="industrial-panel dash-hero-panel">
+            <div class="panel-header">
+              <span class="panel-tag">SMELTING CAMPAIGN OVERVIEW</span>
+              <h2 id="dashboard-title" class="panel-title">OPERATIONS DASHBOARD</h2>
+            </div>
+
+            <div class="progress-block">
+              <div class="progress-label-row">
+                <span>CAMPAIGN PROGRESS</span>
+                <strong id="dash-progress-text" class="mono cyan">0 / 10</strong>
+              </div>
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="0" id="dash-progress-bar-wrap">
+                <div id="dash-progress-fill" class="progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+
+            <div class="dash-kpi-grid">
+              <div class="kpi-card">
+                <span class="kpi-label">LEVELS COMPLETED</span>
+                <strong id="dash-levels-completed" class="kpi-value mono">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">TOTAL SCORE</span>
+                <strong id="dash-total-score" class="kpi-value mono cyan">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">BEST PERFORMANCE</span>
+                <strong id="dash-best-performance" class="kpi-value mono amber">&mdash;</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">CURRENT UNLOCKED LEVEL</span>
+                <strong id="dash-unlocked-level" class="kpi-value">Hall 01</strong>
+              </div>
+            </div>
+
+            <div class="dash-cta-row">
+              <button id="dash-btn-continue" class="btn btn-primary btn-lg" type="button">
+                <span>Play / Continue</span>
+                <span id="dash-continue-sub" class="btn-meta">LAUNCH HALL 01 — CRUCIBLE BAY ALPHA</span>
+              </button>
+              <button id="dash-btn-all-levels" class="btn btn-mechanical" type="button">
+                All 10 Levels
+              </button>
+            </div>
+          </div>
+
+          <div class="industrial-panel dash-preview-panel">
+            <div class="panel-header-inline">
+              <div>
+                <span class="panel-tag">NEXT ASSIGNMENTS</span>
+                <h3 class="panel-subtitle-head">LEVEL SELECTION PREVIEW</h3>
+              </div>
+              <button id="dash-btn-preview-more" class="btn btn-ghost btn-sm" type="button">Open Grid &rarr;</button>
+            </div>
+            <div id="dash-level-preview-list" class="preview-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. LEVEL SELECTION (10 HALLS) -->
+      <section id="screen-levels" class="screen-view hidden" aria-labelledby="levels-title">
+        <div class="industrial-panel full-panel">
+          <div class="panel-header-inline">
+            <div>
+              <span class="panel-tag">CAMPAIGN DIRECTORY // 10 FOUNDRY HALLS</span>
+              <h2 id="levels-title" class="panel-title">LEVEL SELECTION</h2>
+            </div>
+            <div class="levels-summary-pill">
+              UNLOCKED: <strong id="levels-unlocked-count" class="mono cyan">1 / 10</strong>
+            </div>
+          </div>
+          <div id="level-locked-toast" class="locked-toast hidden" role="status" aria-live="polite"></div>
+          <div id="level-grid" class="level-grid"></div>
+        </div>
+      </section>
+
+      <!-- 4. STATISTICS -->
+      <section id="screen-stats" class="screen-view hidden" aria-labelledby="stats-title">
+        <div class="industrial-panel full-panel">
+          <div class="panel-header-inline">
+            <div>
+              <span class="panel-tag">OPERATOR PERFORMANCE TELEMETRY</span>
+              <h2 id="stats-title" class="panel-title">GAME STATISTICS</h2>
+            </div>
+            <button id="stats-btn-reset" class="btn btn-danger btn-sm" type="button">Reset Stats</button>
+          </div>
+          <div id="stats-kpi-grid" class="stats-grid"></div>
+          <div class="stats-table-wrap">
+            <h3 class="section-mini-title">HALL RECORDS</h3>
+            <div id="stats-hall-list" class="stats-hall-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. SETTINGS -->
+      <section id="screen-settings" class="screen-view hidden" aria-labelledby="settings-title">
+        <div class="industrial-panel settings-panel">
+          <div class="panel-header-inline">
+            <div>
+              <span class="panel-tag">AUDIO &amp; INTERFACE CALIBRATION</span>
+              <h2 id="settings-title" class="panel-title">SETTINGS</h2>
+            </div>
+            <span id="settings-saved-badge" class="status-pill saved">SAVED</span>
+          </div>
+
+          <div class="settings-groups">
+            <div class="settings-group">
+              <h3 class="section-mini-title">AUDIO MIXER</h3>
+              <label class="setting-row" for="setting-master-vol">
+                <div class="setting-info">
+                  <span class="setting-name">Master Volume</span>
+                  <span class="setting-desc">Global output gain across all foundry audio channels</span>
+                </div>
+                <div class="setting-control range-wrap">
+                  <input id="setting-master-vol" type="range" min="0" max="100" step="1" />
+                  <span id="setting-master-vol-val" class="mono range-val">80%</span>
+                </div>
+              </label>
+
+              <label class="setting-row" for="setting-sfx-vol">
+                <div class="setting-info">
+                  <span class="setting-name">Sound Effects Volume</span>
+                  <span class="setting-desc">Brush arcs, mirror detents, slag impacts, and alarms</span>
+                </div>
+                <div class="setting-control range-wrap">
+                  <input id="setting-sfx-vol" type="range" min="0" max="100" step="1" />
+                  <span id="setting-sfx-vol-val" class="mono range-val">90%</span>
+                </div>
+              </label>
+
+              <label class="setting-row" for="setting-ambient-vol">
+                <div class="setting-info">
+                  <span class="setting-name">Ambient Volume</span>
+                  <span class="setting-desc">Smelting hall furnace rumble and DC bus hum</span>
+                </div>
+                <div class="setting-control range-wrap">
+                  <input id="setting-ambient-vol" type="range" min="0" max="100" step="1" />
+                  <span id="setting-ambient-vol-val" class="mono range-val">50%</span>
+                </div>
+              </label>
+            </div>
+
+            <div class="settings-group">
+              <h3 class="section-mini-title">VISUAL &amp; INTERFACE</h3>
+              <label class="setting-row toggle-row" for="setting-screen-shake">
+                <div class="setting-info">
+                  <span class="setting-name">Screen Shake</span>
+                  <span class="setting-desc">Camera impact feedback during arc faults and slag bursts</span>
+                </div>
+                <div class="setting-control">
+                  <input id="setting-screen-shake" class="toggle-input" type="checkbox" />
+                  <span class="toggle-switch" aria-hidden="true"></span>
+                </div>
+              </label>
+
+              <label class="setting-row toggle-row" for="setting-reduced-particles">
+                <div class="setting-info">
+                  <span class="setting-name">Reduced Particles</span>
+                  <span class="setting-desc">Lower ambient ember and spark density for clearer sightlines</span>
+                </div>
+                <div class="setting-control">
+                  <input id="setting-reduced-particles" class="toggle-input" type="checkbox" />
+                  <span class="toggle-switch" aria-hidden="true"></span>
+                </div>
+              </label>
+
+              <label class="setting-row toggle-row" for="setting-control-hints">
+                <div class="setting-info">
+                  <span class="setting-name">Show Control Hints</span>
+                  <span class="setting-desc">Display keyboard and pointer keybind strip in the HUD</span>
+                </div>
+                <div class="setting-control">
+                  <input id="setting-control-hints" class="toggle-input" type="checkbox" />
+                  <span class="toggle-switch" aria-hidden="true"></span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-footer">
+            <button id="settings-btn-defaults" class="btn btn-mechanical" type="button">Restore Defaults</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. HOW TO PLAY -->
+      <section id="screen-howto" class="screen-view hidden" aria-labelledby="howto-title">
+        <div class="industrial-panel full-panel">
+          <div class="panel-header">
+            <span class="panel-tag">OPERATOR FIELD MANUAL</span>
+            <h2 id="howto-title" class="panel-title">HOW TO PLAY</h2>
+          </div>
+
+          <div class="manual-grid">
+            <article class="manual-card">
+              <span class="manual-step">01 // COMMUTATOR RINGS</span>
+              <h3>Maintain Direct Current</h3>
+              <p>Conductive copper sectors spin past fixed brush stations. Keep brushes aligned on live segments and clear of insulated dead gaps to charge the crucible.</p>
+            </article>
+            <article class="manual-card">
+              <span class="manual-step">02 // BRUSH SWITCHING</span>
+              <h3>Reposition Under Load</h3>
+              <p>Use mouse clicks or number keys (<kbd>1</kbd>&ndash;<kbd>4</kbd>) to reposition brushes between stations before torque surges or fouled sectors arrive.</p>
+            </article>
+            <article class="manual-card">
+              <span class="manual-step">03 // 45&deg; MIRROR PANELS</span>
+              <h3>Route Excitation Beams</h3>
+              <p>Toggling any field switch rotates its linked mirror panels by exactly <strong>45 degrees</strong>, redirecting energy beams to complete relays or shatter slag.</p>
+            </article>
+            <article class="manual-card">
+              <span class="manual-step">04 // COOLING SLAG</span>
+              <h3>Avoid Hardened Crusts</h3>
+              <p>Molten slag drips onto tracks and cools into dark insulating crusts. Brushing a crust triggers a severe arc fault and drains bus stability.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. CREDITS -->
+      <section id="screen-credits" class="screen-view hidden" aria-labelledby="credits-title">
+        <div class="industrial-panel credits-panel">
+          <div class="panel-header">
+            <span class="panel-tag">PROJECT MANIFEST</span>
+            <h2 id="credits-title" class="panel-title">CREDITS</h2>
+          </div>
+          <div class="credits-list">
+            <div class="credit-row">
+              <span class="credit-role">GAME DESIGN &amp; ARCHITECTURE</span>
+              <span class="credit-val">Molten-Slag Commutator Project</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-role">ENGINE &amp; RENDER PIPELINE</span>
+              <span class="credit-val">HTML5 Canvas 2D &bull; Fixed 60Hz Simulation &bull; Vanilla ES Modules</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-role">INTERFACE SYSTEM</span>
+              <span class="credit-val">Industrial Foundry HUD &amp; Semantic CSS3</span>
+            </div>
+            <div class="credit-row">
+              <span class="credit-role">CURRENT MILESTONE</span>
+              <span class="credit-val cyan">Phase 2 &mdash; Application Shell, Core Engine &amp; Dashboard</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+/* =========================================================
+   Viewport Framing, Canvas Stage & Shared Panel Primitives
+   ========================================================= */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.cyan {
+  color: var(--cyan-arc);
+}
+
+.amber {
+  color: var(--amber-heat);
+}
+
+/* Root Container */
+.app-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: radial-gradient(circle at 50% 35%, #19202b 0%, #0b0e13 70%, #06080b 100%);
+  overflow: hidden;
+}
+
+/* Responsive 16:9 Canvas Stage */
+.stage-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+#game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #0b0e14;
+}
+
+/* When playing or paused, preserve exact 16:9 framing inside viewport */
+.app-root[data-state="PLAYING"] #game-canvas,
+.app-root[data-state="PAUSED"] #game-canvas {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+  border: 1px solid var(--border-steel);
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(255, 107, 26, 0.08);
+}
+
+.ambient-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-vignette);
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 55%, rgba(4, 6, 9, 0.72) 100%),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.012) 0px,
+      rgba(255, 255, 255, 0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+}
+
+.app-root[data-state="PLAYING"] .ambient-vignette {
+  opacity: 0.35;
+}
+
+/* Industrial Panel Surface */
+.industrial-panel {
+  position: relative;
+  background: linear-gradient(180deg, rgba(25, 31, 42, 0.94) 0%, rgba(14, 18, 25, 0.96) 100%);
+  border: 1px solid var(--border-steel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  padding: var(--space-5);
+  backdrop-filter: blur(8px);
+}
+
+.industrial-panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--copper-primary), var(--molten-orange), transparent);
+  opacity: 0.7;
+}
+
+.panel-header {
+  margin-bottom: var(--space-4);
+}
+
+.panel-header-inline {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.panel-tag {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--copper-primary);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.panel-subtitle-head {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Industrial Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-steel-bright);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  background: linear-gradient(180deg, #252e3d 0%, #171d27 100%);
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--copper-primary);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(224, 159, 62, 0.18);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--cyan-arc);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #ff7a29 0%, #c84b0c 100%);
+  border-color: #ff9f5a;
+  color: #ffffff;
+  box-shadow: 0 4px 20px var(--molten-glow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ff8b42 0%, #dc5511 100%);
+  border-color: #ffbe88;
+  box-shadow: 0 6px 26px rgba(255, 107, 26, 0.5);
+}
+
+.btn-mechanical {
+  background: linear-gradient(180deg, #212937 0%, #151a23 100%);
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, #5d1d26 0%, #3a1117 100%);
+  border-color: rgba(255, 59, 78, 0.55);
+}
+
+.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger-red);
+  box-shadow: 0 0 14px var(--danger-glow);
+}
+
+.btn-ghost {
+  background: rgba(15, 19, 26, 0.65);
+  border-color: var(--border-steel);
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--cyan-arc);
+  border-color: var(--cyan-arc);
+  box-shadow: 0 0 10px var(--cyan-glow);
+}
+
+.btn-sm {
+  padding: 7px 12px;
+  font-size: 0.8rem;
+}
+
+.btn-lg {
+  padding: 14px 22px;
+  font-size: 1.05rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.btn-meta {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Status Pill */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-steel);
+  background: var(--bg-recessed);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.status-pill.online {
+  border-color: rgba(56, 232, 255, 0.4);
+  color: var(--cyan-arc);
+}
+
+.status-pill.saved {
+  border-color: rgba(46, 229, 157, 0.4);
+  color: var(--success-green);
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan-arc);
+  box-shadow: 0 0 8px var(--cyan-arc);
+}

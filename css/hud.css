@@ -1,0 +1,116 @@
+/* =========================================================
+   Gameplay HUD Placeholder & Modal Overlays
+   ========================================================= */
+.hud-layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-hud);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 18px;
+}
+
+.hud-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hud-panel {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  background: rgba(12, 16, 22, 0.88);
+  border: 1px solid var(--border-steel);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+}
+
+.hud-level-badge {
+  border-left: 3px solid var(--molten-orange);
+}
+
+.hud-telemetry-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+
+.hud-value {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.05em;
+}
+
+.hud-actions {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-bottom-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hint-chip {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 16, 22, 0.85);
+  border: 1px solid var(--border-steel);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.hint-coords {
+  color: var(--cyan-arc);
+}
+
+/* Pause Modal Overlay */
+.modal-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 8, 12, 0.74);
+  backdrop-filter: blur(5px);
+}
+
+.modal-card {
+  width: min(420px, 100%);
+  text-align: center;
+}
+
+.panel-subtitle {
+  margin: -8px 0 20px;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

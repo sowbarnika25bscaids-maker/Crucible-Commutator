@@ -1,0 +1,62 @@
+/* =========================================================
+   Industrial Foundry Design Tokens
+   ========================================================= */
+:root {
+  /* Core Gunmetal & Cast Iron Surfaces */
+  --bg-void: #080a0e;
+  --bg-gunmetal: #0f131a;
+  --bg-panel: rgba(20, 25, 34, 0.92);
+  --bg-panel-elevated: rgba(28, 35, 47, 0.95);
+  --bg-recessed: #0a0d12;
+
+  /* Industrial Metallic Borders */
+  --border-steel: #2c3647;
+  --border-steel-bright: #46556e;
+  --border-copper: rgba(224, 159, 62, 0.45);
+  --border-cyan: rgba(56, 232, 255, 0.5);
+
+  /* Molten, Copper & Electrical Accents */
+  --molten-orange: #ff6b1a;
+  --molten-glow: rgba(255, 107, 26, 0.35);
+  --amber-heat: #ff9f1c;
+  --copper-primary: #e09f3e;
+  --copper-dark: #9e6223;
+  --cyan-arc: #38e8ff;
+  --cyan-glow: rgba(56, 232, 255, 0.3);
+  --danger-red: #ff3b4e;
+  --danger-glow: rgba(255, 59, 78, 0.3);
+  --success-green: #2ee59d;
+
+  /* Text Hierarchy */
+  --text-primary: #eef2f7;
+  --text-secondary: #9aa7ba;
+  --text-muted: #657287;
+
+  /* Typography */
+  --font-display: 'Bahnschrift', 'Segoe UI', 'Roboto Condensed', Arial, sans-serif;
+  --font-ui: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Elevation & Transitions */
+  --shadow-panel: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-med: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Layering */
+  --z-canvas: 1;
+  --z-vignette: 2;
+  --z-menu: 10;
+  --z-hud: 20;
+  --z-modal: 30;
+}
