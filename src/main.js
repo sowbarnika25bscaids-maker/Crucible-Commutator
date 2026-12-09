@@ -11,6 +11,7 @@ import { BeamSystem } from './gameplay/BeamSystem.js';
 import { SlagSystem } from './gameplay/SlagSystem.js';
 import { ObjectiveSystem } from './gameplay/ObjectiveSystem.js';
 import { LevelTimer, DEFAULT_LEVEL_TIME_LIMIT_SEC } from './gameplay/LevelTimer.js';
+import { CollisionSystem } from './gameplay/CollisionSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -47,6 +48,7 @@ class MoltenSlagApp {
     this.slagSystem = null;
     this.objectiveSystem = null;
     this.levelTimer = null;
+    this.collisionSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -203,6 +205,7 @@ class MoltenSlagApp {
       durationSec: DEFAULT_LEVEL_TIME_LIMIT_SEC,
       eventBus: this.eventBus
     });
+    this.collisionSystem = new CollisionSystem();
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -264,6 +267,7 @@ class MoltenSlagApp {
     this.slagSystem?.reset();
     this.objectiveSystem?.reset();
     this.levelTimer?.reset(DEFAULT_LEVEL_TIME_LIMIT_SEC);
+    this.collisionSystem?.reset();
     this.uiManager.updateHud({
       remainingSec: this.levelTimer ? this.levelTimer.remainingSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
       isLowTime: this.levelTimer ? this.levelTimer.isLowTime() : false,
@@ -290,6 +294,7 @@ class MoltenSlagApp {
     this.slagSystem = null;
     this.objectiveSystem = null;
     this.levelTimer = null;
+    this.collisionSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -343,11 +348,22 @@ class MoltenSlagApp {
       this.mirrorSystem?.update(dt);
       this.circuitSimulator?.update(this.brushSystem, dt);
       const circuitState = this.circuitSimulator?.getCircuitState() ?? null;
+      const beamState = this.beamSystem ? this.beamSystem.getBeamState() : null;
       this.beamSystem?.update(this.mirrorSystem, circuitState);
-      this.slagSystem?.update(dt, this.beamSystem?.getBeamState() ?? null, circuitState);
+      const updatedBeamState = this.beamSystem ? this.beamSystem.getBeamState() : beamState;
+      this.slagSystem?.update(dt, updatedBeamState, circuitState);
+      const slagItems = this.slagSystem ? this.slagSystem.getAllSlag() : [];
+      this.collisionSystem?.detectGameplayCollisions({
+        rotor: this.activeRotor,
+        brushes: this.brushSystem ? this.brushSystem.getAllBrushes() : [],
+        mirrors: this.mirrorSystem ? this.mirrorSystem.getAllMirrors() : [],
+        switches: this.mirrorSystem ? this.mirrorSystem.getAllSwitches() : [],
+        slagItems,
+        beamState: updatedBeamState
+      });
       this.objectiveSystem?.update({
         circuitState,
-        slagItems: this.slagSystem ? this.slagSystem.getAllSlag() : []
+        slagItems
       });
 
       this.uiManager.updateCircuitHud(circuitState);
