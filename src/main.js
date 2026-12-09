@@ -5,6 +5,7 @@ import { InputManager } from './core/InputManager.js';
 import { CanvasRenderer, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './render/CanvasRenderer.js';
 import { CommutatorRotor } from './gameplay/CommutatorRotor.js';
 import { BrushSystem } from './gameplay/BrushSystem.js';
+import { MirrorSystem } from './gameplay/MirrorSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -36,7 +37,10 @@ class MoltenSlagApp {
     };
     this.activeRotor = null;
     this.brushSystem = null;
+    this.mirrorSystem = null;
     this._hoveredBrushId = null;
+    this._hoveredSwitchId = null;
+    this._lastSwitchClickMs = 0;
 
     const initialSettings = this.saveManager.getSettings();
     this.renderer.setReducedParticles(initialSettings.reducedParticles);
@@ -79,6 +83,7 @@ class MoltenSlagApp {
 
       if (nextState !== AppStates.PLAYING) {
         this._hoveredBrushId = null;
+        this._hoveredSwitchId = null;
         this.canvas.style.cursor = 'default';
       }
 
@@ -91,7 +96,7 @@ class MoltenSlagApp {
       }
     });
 
-    this.eventBus.on('input:keydown', ({ code }) => {
+    this.eventBus.on('input:keydown', ({ code, repeat }) => {
       const state = this.stateMachine.current;
 
       if (code === 'Escape' || code === 'KeyP') {
@@ -108,36 +113,53 @@ class MoltenSlagApp {
         this.restartLevel();
       }
 
-      if (state === AppStates.PLAYING && this.brushSystem) {
-        if (code === 'Digit1') {
-          this.brushSystem.toggleBrush('brush-1');
-          this.brushSystem.update(this.activeRotor, 0);
-        } else if (code === 'Digit2') {
-          this.brushSystem.toggleBrush('brush-2');
-          this.brushSystem.update(this.activeRotor, 0);
+      if (state === AppStates.PLAYING && !repeat) {
+        if (this.brushSystem) {
+          if (code === 'Digit1') {
+            this.brushSystem.toggleBrush('brush-1');
+            this.brushSystem.update(this.activeRotor, 0);
+          } else if (code === 'Digit2') {
+            this.brushSystem.toggleBrush('brush-2');
+            this.brushSystem.update(this.activeRotor, 0);
+          }
+        }
+        if (code === 'Space' && this.mirrorSystem) {
+          this.mirrorSystem.toggleSwitch('switch-1');
         }
       }
     });
 
     this.eventBus.on('input:pointermove', ({ x, y }) => {
-      if (this.stateMachine.current !== AppStates.PLAYING || !this.brushSystem) {
+      if (this.stateMachine.current !== AppStates.PLAYING) {
         this._hoveredBrushId = null;
+        this._hoveredSwitchId = null;
         this.canvas.style.cursor = 'default';
         return;
       }
-      const hit = this.brushSystem.getBrushAtPoint(x, y);
-      this._hoveredBrushId = hit ? hit.id : null;
-      this.canvas.style.cursor = hit ? 'pointer' : 'default';
+      const hitBrush = this.brushSystem?.getBrushAtPoint(x, y) ?? null;
+      const hitSwitch = !hitBrush ? (this.mirrorSystem?.getSwitchAtPoint(x, y) ?? null) : null;
+      this._hoveredBrushId = hitBrush ? hitBrush.id : null;
+      this._hoveredSwitchId = hitSwitch ? hitSwitch.id : null;
+      this.canvas.style.cursor = (hitBrush || hitSwitch) ? 'pointer' : 'default';
     });
 
     this.eventBus.on('input:pointerdown', ({ x, y, button }) => {
-      if (button !== 0 || this.stateMachine.current !== AppStates.PLAYING || !this.brushSystem) {
+      if (button !== 0 || this.stateMachine.current !== AppStates.PLAYING) {
         return;
       }
-      const hit = this.brushSystem.getBrushAtPoint(x, y);
-      if (hit) {
-        this.brushSystem.toggleBrush(hit.id);
+      const hitBrush = this.brushSystem?.getBrushAtPoint(x, y) ?? null;
+      if (hitBrush) {
+        this.brushSystem.toggleBrush(hitBrush.id);
         this.brushSystem.update(this.activeRotor, 0);
+        return;
+      }
+
+      const hitSwitch = this.mirrorSystem?.getSwitchAtPoint(x, y) ?? null;
+      if (hitSwitch) {
+        const now = performance.now();
+        if (now - this._lastSwitchClickMs < 40) return;
+        this._lastSwitchClickMs = now;
+        this.mirrorSystem.toggleSwitch(hitSwitch.id);
       }
     });
   }
@@ -150,7 +172,10 @@ class MoltenSlagApp {
     this.session.score = 0;
     this.activeRotor = CommutatorRotor.createLevel1Default(LOGICAL_WIDTH * 0.5, 374);
     this.brushSystem = BrushSystem.createLevel1Default(this.activeRotor);
+    this.mirrorSystem = MirrorSystem.createLevel1Default();
     this._hoveredBrushId = null;
+    this._hoveredSwitchId = null;
+    this._lastSwitchClickMs = 0;
     this.canvas.style.cursor = 'default';
 
     this.stateMachine.clearHistory();
@@ -178,6 +203,7 @@ class MoltenSlagApp {
     this.activeRotor?.reset();
     this.brushSystem?.reset();
     this.brushSystem?.update(this.activeRotor, 0);
+    this.mirrorSystem?.reset();
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
@@ -191,7 +217,10 @@ class MoltenSlagApp {
   exitLevel() {
     this.activeRotor = null;
     this.brushSystem = null;
+    this.mirrorSystem = null;
     this._hoveredBrushId = null;
+    this._hoveredSwitchId = null;
+    this._lastSwitchClickMs = 0;
     this.canvas.style.cursor = 'default';
     this.stateMachine.clearHistory();
     this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
@@ -208,6 +237,7 @@ class MoltenSlagApp {
       this.session.elapsedSec += dt;
       this.activeRotor?.update(dt);
       this.brushSystem?.update(this.activeRotor, dt);
+      this.mirrorSystem?.update(dt);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
@@ -230,6 +260,9 @@ class MoltenSlagApp {
       rotor: this.activeRotor,
       brushes: this.brushSystem ? this.brushSystem.getAllBrushes() : null,
       hoveredBrushId: this._hoveredBrushId,
+      mirrors: this.mirrorSystem ? this.mirrorSystem.getAllMirrors() : null,
+      switches: this.mirrorSystem ? this.mirrorSystem.getAllSwitches() : null,
+      hoveredSwitchId: this._hoveredSwitchId,
       alpha,
       pointer: this.input.pointer,
       elapsedSec

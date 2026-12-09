@@ -1,6 +1,7 @@
 import { clamp } from '../core/MathUtils.js';
 import { RotorRenderer } from './RotorRenderer.js';
 import { BrushRenderer } from './BrushRenderer.js';
+import { MirrorRenderer } from './MirrorRenderer.js';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
@@ -19,6 +20,7 @@ export class CanvasRenderer {
     this.ctx = canvas.getContext('2d');
     this.rotorRenderer = new RotorRenderer();
     this.brushRenderer = new BrushRenderer();
+    this.mirrorRenderer = new MirrorRenderer();
     this._dpr = 1;
     this._backingWidth = LOGICAL_WIDTH;
     this._backingHeight = LOGICAL_HEIGHT;
@@ -102,6 +104,9 @@ export class CanvasRenderer {
       rotor,
       brushes = null,
       hoveredBrushId = null,
+      mirrors = null,
+      switches = null,
+      hoveredSwitchId = null,
       alpha = 0,
       pointer,
       elapsedSec
@@ -131,7 +136,20 @@ export class CanvasRenderer {
     this._drawEmbers(ctx);
 
     if (isGameScreen) {
-      this._drawGameplayStage(ctx, levelMeta, rotor, brushes, hoveredBrushId, alpha, pointer, elapsedSec, isPaused);
+      this._drawGameplayStage(
+        ctx,
+        levelMeta,
+        rotor,
+        brushes,
+        hoveredBrushId,
+        mirrors,
+        switches,
+        hoveredSwitchId,
+        alpha,
+        pointer,
+        elapsedSec,
+        isPaused
+      );
     }
   }
 
@@ -203,12 +221,31 @@ export class CanvasRenderer {
     }
   }
 
-  _drawGameplayStage(ctx, levelMeta, rotor, brushes, hoveredBrushId, alpha, pointer, elapsedSec, isPaused) {
+  _drawGameplayStage(
+    ctx,
+    levelMeta,
+    rotor,
+    brushes,
+    hoveredBrushId,
+    mirrors,
+    switches,
+    hoveredSwitchId,
+    alpha,
+    pointer,
+    elapsedSec,
+    isPaused
+  ) {
     if (rotor) {
       this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, elapsedSec);
       if (brushes) {
         this.brushRenderer.render(ctx, rotor, brushes, {
           hoveredBrushId: isPaused ? null : hoveredBrushId,
+          elapsedSec
+        });
+      }
+      if (mirrors || switches) {
+        this.mirrorRenderer.render(ctx, mirrors, switches, {
+          hoveredSwitchId: isPaused ? null : hoveredSwitchId,
           elapsedSec
         });
       }
