@@ -41,7 +41,7 @@
           </div>
           <div class="hud-panel hud-metric">
             <span class="hud-label">DC BUS STATUS</span>
-            <strong class="hud-value amber">STANDBY</strong>
+            <strong id="hud-dc-status" class="hud-value amber">DISCONNECTED</strong>
           </div>
         </div>
 
@@ -57,6 +57,40 @@
           </button>
         </div>
       </div>
+
+      <!-- Compact Left-Bay Circuit Telemetry Panel -->
+      <aside id="hud-circuit-panel" class="hud-panel hud-circuit-panel" aria-label="DC Circuit Telemetry">
+        <div class="circuit-panel-head">
+          <span class="hud-label">DC CIRCUIT MONITOR</span>
+          <span id="hud-circuit-state-pill" class="circuit-state-pill disconnected">DISCONNECTED</span>
+        </div>
+
+        <div class="circuit-metric-row">
+          <span class="circuit-key">POWER OUTPUT</span>
+          <strong id="hud-circuit-power" class="circuit-val mono cyan">0 kW</strong>
+        </div>
+
+        <div class="circuit-stability-block">
+          <div class="circuit-metric-row">
+            <span class="circuit-key">STABILITY</span>
+            <strong id="hud-circuit-stability" class="circuit-val mono">60%</strong>
+          </div>
+          <div class="circuit-bar-track">
+            <div id="hud-circuit-stability-bar" class="circuit-bar-fill" style="width: 60%;"></div>
+          </div>
+        </div>
+
+        <div class="circuit-contacts-grid">
+          <div class="circuit-contact-chip">
+            <span class="circuit-key">POS (+)</span>
+            <strong id="hud-pos-contact" class="contact-status off">NONE</strong>
+          </div>
+          <div class="circuit-contact-chip">
+            <span class="circuit-key">NEG (&minus;)</span>
+            <strong id="hud-neg-contact" class="contact-status off">NONE</strong>
+          </div>
+        </div>
+      </aside>
 
       <div id="hud-control-hints" class="hud-bottom-strip">
         <div class="hint-chip"><kbd>CLICK</kbd> / <kbd>1-4</kbd> Brush Station</div>

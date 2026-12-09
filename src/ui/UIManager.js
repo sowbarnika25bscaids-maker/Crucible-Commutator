@@ -47,9 +47,18 @@ export class UIManager {
     this.hudLevelName = document.getElementById('hud-level-name');
     this.hudTimer = document.getElementById('hud-timer');
     this.hudScore = document.getElementById('hud-score');
+    this.hudDcStatus = document.getElementById('hud-dc-status');
+    this.hudCircuitStatePill = document.getElementById('hud-circuit-state-pill');
+    this.hudCircuitPower = document.getElementById('hud-circuit-power');
+    this.hudCircuitStability = document.getElementById('hud-circuit-stability');
+    this.hudCircuitStabilityBar = document.getElementById('hud-circuit-stability-bar');
+    this.hudPosContact = document.getElementById('hud-pos-contact');
+    this.hudNegContact = document.getElementById('hud-neg-contact');
     this.hudControlHints = document.getElementById('hud-control-hints');
     this.hudPointerCoords = document.getElementById('hud-pointer-coords');
     this.pauseLevelSubtitle = document.getElementById('pause-level-subtitle');
+
+    this._lastCircuitUiKey = '';
 
     this._bindNavigationEvents();
     this._bindHudAndPauseEvents();
@@ -170,6 +179,67 @@ export class UIManager {
     }
     if (this.hudPointerCoords && pointer) {
       this.hudPointerCoords.textContent = `${Math.round(pointer.x)}, ${Math.round(pointer.y)}`;
+    }
+  }
+
+  /** Update compact DC circuit HUD indicators only when displayed values change. */
+  updateCircuitHud(circuit) {
+    const state = circuit?.state ?? 'DISCONNECTED';
+    const power = Math.round(circuit?.powerOutput ?? 0);
+    const stabilityPct = Math.round(circuit?.stability ?? 60);
+    const posActive = Boolean(circuit?.positiveContactDetected);
+    const negActive = Boolean(circuit?.negativeContactDetected);
+
+    const cacheKey = `${state}|${power}|${stabilityPct}|${posActive}|${negActive}`;
+    if (cacheKey === this._lastCircuitUiKey) return;
+    this._lastCircuitUiKey = cacheKey;
+
+    const displayState = state.replace(/_/g, ' ');
+    let pillClass = 'disconnected';
+    let topTextClass = 'amber';
+    if (state === 'VALID_DC') {
+      pillClass = 'valid';
+      topTextClass = 'cyan';
+    } else if (state === 'POSITIVE_ONLY' || state === 'NEGATIVE_ONLY') {
+      pillClass = 'partial';
+      topTextClass = 'amber';
+    } else if (state === 'SHORT_CIRCUIT') {
+      pillClass = 'short';
+      topTextClass = 'amber';
+    }
+
+    if (this.hudDcStatus) {
+      this.hudDcStatus.textContent = displayState;
+      this.hudDcStatus.className = `hud-value ${topTextClass}`;
+    }
+
+    if (this.hudCircuitStatePill) {
+      this.hudCircuitStatePill.textContent = displayState;
+      this.hudCircuitStatePill.className = `circuit-state-pill ${pillClass}`;
+    }
+
+    if (this.hudCircuitPower) {
+      this.hudCircuitPower.textContent = `${power} kW`;
+    }
+
+    if (this.hudCircuitStability) {
+      this.hudCircuitStability.textContent = `${stabilityPct}%`;
+    }
+
+    if (this.hudCircuitStabilityBar) {
+      this.hudCircuitStabilityBar.style.width = `${stabilityPct}%`;
+      this.hudCircuitStabilityBar.classList.toggle('danger', stabilityPct < 30 || state === 'SHORT_CIRCUIT');
+      this.hudCircuitStabilityBar.classList.toggle('healthy', state === 'VALID_DC' && stabilityPct >= 30);
+    }
+
+    if (this.hudPosContact) {
+      this.hudPosContact.textContent = posActive ? 'ACTIVE' : 'NONE';
+      this.hudPosContact.className = `contact-status ${posActive ? 'pos-on' : 'off'}`;
+    }
+
+    if (this.hudNegContact) {
+      this.hudNegContact.textContent = negActive ? 'ACTIVE' : 'NONE';
+      this.hudNegContact.className = `contact-status ${negActive ? 'neg-on' : 'off'}`;
     }
   }
 }

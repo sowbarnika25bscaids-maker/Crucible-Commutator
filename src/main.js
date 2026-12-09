@@ -6,6 +6,7 @@ import { CanvasRenderer, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './render/CanvasRe
 import { CommutatorRotor } from './gameplay/CommutatorRotor.js';
 import { BrushSystem } from './gameplay/BrushSystem.js';
 import { MirrorSystem } from './gameplay/MirrorSystem.js';
+import { CircuitSimulator } from './gameplay/CircuitSimulator.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -38,6 +39,7 @@ class MoltenSlagApp {
     this.activeRotor = null;
     this.brushSystem = null;
     this.mirrorSystem = null;
+    this.circuitSimulator = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -118,9 +120,11 @@ class MoltenSlagApp {
           if (code === 'Digit1') {
             this.brushSystem.toggleBrush('brush-1');
             this.brushSystem.update(this.activeRotor, 0);
+            this._syncCircuitInstant();
           } else if (code === 'Digit2') {
             this.brushSystem.toggleBrush('brush-2');
             this.brushSystem.update(this.activeRotor, 0);
+            this._syncCircuitInstant();
           }
         }
         if (code === 'Space' && this.mirrorSystem) {
@@ -151,6 +155,7 @@ class MoltenSlagApp {
       if (hitBrush) {
         this.brushSystem.toggleBrush(hitBrush.id);
         this.brushSystem.update(this.activeRotor, 0);
+        this._syncCircuitInstant();
         return;
       }
 
@@ -173,6 +178,8 @@ class MoltenSlagApp {
     this.activeRotor = CommutatorRotor.createLevel1Default(LOGICAL_WIDTH * 0.5, 374);
     this.brushSystem = BrushSystem.createLevel1Default(this.activeRotor);
     this.mirrorSystem = MirrorSystem.createLevel1Default();
+    this.circuitSimulator = new CircuitSimulator({ eventBus: this.eventBus });
+    this.circuitSimulator.update(this.brushSystem, 0);
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -185,7 +192,14 @@ class MoltenSlagApp {
       score: 0,
       pointer: this.input.pointer
     });
+    this.uiManager.updateCircuitHud(this.circuitSimulator.getCircuitState());
     this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
+  }
+
+  _syncCircuitInstant() {
+    if (!this.circuitSimulator) return;
+    this.circuitSimulator.update(this.brushSystem, 0);
+    this.uiManager.updateCircuitHud(this.circuitSimulator.getCircuitState());
   }
 
   togglePause() {
@@ -204,11 +218,14 @@ class MoltenSlagApp {
     this.brushSystem?.reset();
     this.brushSystem?.update(this.activeRotor, 0);
     this.mirrorSystem?.reset();
+    this.circuitSimulator?.reset();
+    this.circuitSimulator?.update(this.brushSystem, 0);
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
       pointer: this.input.pointer
     });
+    this.uiManager.updateCircuitHud(this.circuitSimulator?.getCircuitState() ?? null);
     if (this.stateMachine.current === AppStates.PAUSED) {
       this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
     }
@@ -218,10 +235,12 @@ class MoltenSlagApp {
     this.activeRotor = null;
     this.brushSystem = null;
     this.mirrorSystem = null;
+    this.circuitSimulator = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
     this.canvas.style.cursor = 'default';
+    this.uiManager.updateCircuitHud(null);
     this.stateMachine.clearHistory();
     this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
   }
@@ -238,11 +257,13 @@ class MoltenSlagApp {
       this.activeRotor?.update(dt);
       this.brushSystem?.update(this.activeRotor, dt);
       this.mirrorSystem?.update(dt);
+      this.circuitSimulator?.update(this.brushSystem, dt);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
         pointer: this.input.pointer
       });
+      this.uiManager.updateCircuitHud(this.circuitSimulator?.getCircuitState() ?? null);
     }
 
     this.input.endTick();
@@ -263,6 +284,7 @@ class MoltenSlagApp {
       mirrors: this.mirrorSystem ? this.mirrorSystem.getAllMirrors() : null,
       switches: this.mirrorSystem ? this.mirrorSystem.getAllSwitches() : null,
       hoveredSwitchId: this._hoveredSwitchId,
+      circuit: this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null,
       alpha,
       pointer: this.input.pointer,
       elapsedSec

@@ -107,6 +107,7 @@ export class CanvasRenderer {
       mirrors = null,
       switches = null,
       hoveredSwitchId = null,
+      circuit = null,
       alpha = 0,
       pointer,
       elapsedSec
@@ -145,6 +146,7 @@ export class CanvasRenderer {
         mirrors,
         switches,
         hoveredSwitchId,
+        circuit,
         alpha,
         pointer,
         elapsedSec,
@@ -230,12 +232,14 @@ export class CanvasRenderer {
     mirrors,
     switches,
     hoveredSwitchId,
+    circuit,
     alpha,
     pointer,
     elapsedSec,
     isPaused
   ) {
     if (rotor) {
+      this._drawCircuitBusHighlight(ctx, rotor, circuit, elapsedSec);
       this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, elapsedSec);
       if (brushes) {
         this.brushRenderer.render(ctx, rotor, brushes, {
@@ -272,6 +276,37 @@ export class CanvasRenderer {
       ctx.stroke();
       ctx.restore();
     }
+  }
+
+  _drawCircuitBusHighlight(ctx, rotor, circuit, elapsedSec) {
+    if (!circuit) return;
+    const { state } = circuit;
+    let color = 'rgba(70, 85, 110, 0.22)';
+    let width = 3;
+
+    if (state === 'VALID_DC') {
+      const pulse = 0.65 + Math.sin(elapsedSec * 9) * 0.25;
+      color = `rgba(46, 229, 157, ${pulse})`;
+      width = 4.5;
+    } else if (state === 'SHORT_CIRCUIT') {
+      const pulse = 0.55 + Math.sin(elapsedSec * 18) * 0.4;
+      color = `rgba(255, 59, 78, ${pulse})`;
+      width = 5;
+    } else if (state === 'POSITIVE_ONLY') {
+      color = 'rgba(255, 183, 3, 0.45)';
+      width = 3.5;
+    } else if (state === 'NEGATIVE_ONLY') {
+      color = 'rgba(56, 232, 255, 0.45)';
+      width = 3.5;
+    }
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(rotor.x, rotor.y, rotor.radius + 21, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   _drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused) {

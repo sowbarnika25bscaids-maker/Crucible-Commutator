@@ -84,6 +84,147 @@
   color: var(--cyan-arc);
 }
 
+/* Compact Left-Bay DC Circuit Telemetry Panel */
+.hud-circuit-panel {
+  align-self: flex-start;
+  width: 228px;
+  gap: 10px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--cyan-arc);
+}
+
+.circuit-panel-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.circuit-state-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border: 1px solid var(--border-steel);
+  background: var(--bg-recessed);
+  color: var(--text-secondary);
+}
+
+.circuit-state-pill.valid {
+  border-color: rgba(46, 229, 157, 0.65);
+  background: rgba(46, 229, 157, 0.14);
+  color: var(--success-green);
+}
+
+.circuit-state-pill.partial {
+  border-color: rgba(255, 159, 28, 0.65);
+  background: rgba(255, 159, 28, 0.14);
+  color: var(--amber-heat);
+}
+
+.circuit-state-pill.disconnected {
+  border-color: var(--border-steel-bright);
+  color: var(--text-secondary);
+}
+
+.circuit-state-pill.short {
+  border-color: rgba(255, 59, 78, 0.8);
+  background: rgba(255, 59, 78, 0.18);
+  color: var(--danger-red);
+}
+
+.circuit-metric-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.circuit-key {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.circuit-val {
+  font-size: 0.92rem;
+}
+
+.circuit-stability-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.circuit-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-steel);
+  overflow: hidden;
+}
+
+.circuit-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--amber-heat), var(--cyan-arc));
+  transition: width 120ms linear, background 180ms ease;
+}
+
+.circuit-bar-fill.danger {
+  background: linear-gradient(90deg, #ff3b4e, #ff6b1a);
+}
+
+.circuit-bar-fill.healthy {
+  background: linear-gradient(90deg, #2ee59d, #38e8ff);
+}
+
+.circuit-contacts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.circuit-contact-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-steel);
+  border-radius: 3px;
+}
+
+.contact-status {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+}
+
+.contact-status.pos-on {
+  color: var(--amber-heat);
+}
+
+.contact-status.neg-on {
+  color: var(--cyan-arc);
+}
+
+.contact-status.off {
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .hud-circuit-panel {
+    width: 190px;
+    padding: 9px 10px;
+    gap: 7px;
+  }
+}
+
 /* Pause Modal Overlay */
 .modal-overlay {
   position: absolute;
