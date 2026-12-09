@@ -12,7 +12,8 @@ export const AppStates = Object.freeze({
   CREDITS: 'CREDITS',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
-  WIN: 'WIN'
+  WIN: 'WIN',
+  LOSE: 'LOSE'
 });
 
 const MENU_STATES = new Set([
