@@ -91,6 +91,7 @@ class MoltenSlagApp {
       // Ensure canvas backing store matches new CSS layout dimensions on state switch
       requestAnimationFrame(() => this.renderer.resize());
       this.loop.setPaused(false);
+      this.input.clearTransientState();
 
       if (nextState !== AppStates.PLAYING) {
         this._hoveredBrushId = null;
@@ -108,17 +109,15 @@ class MoltenSlagApp {
       }
     });
 
-    this.eventBus.on('input:keydown', ({ code, repeat }) => {
+    this.eventBus.on('input:keydown', ({ code, repeat, consume }) => {
+      if (repeat) return;
       const state = this.stateMachine.current;
 
-      if (code === 'Escape' || code === 'KeyP') {
-        if (state === AppStates.PLAYING || state === AppStates.PAUSED) {
-          this.togglePause();
-          return;
-        }
-        if (code === 'Escape' && state !== AppStates.MENU) {
-          this.stateMachine.back();
-        }
+      if ((code === 'Escape' || code === 'KeyP') &&
+        (state === AppStates.PLAYING || state === AppStates.PAUSED)) {
+        consume();
+        this.togglePause();
+        return;
       }
 
       if (
@@ -128,25 +127,30 @@ class MoltenSlagApp {
           state === AppStates.WIN ||
           state === AppStates.LOSE)
       ) {
+        consume();
         this.restartLevel();
+        return;
       }
 
-      if (state === AppStates.PLAYING && !repeat) {
-        if (this.brushSystem) {
-          if (code === 'Digit1') {
-            this.brushSystem.toggleBrush('brush-1');
-            this.brushSystem.update(this.activeRotor, 0);
-            this._syncCircuitInstant();
-          } else if (code === 'Digit2') {
-            this.brushSystem.toggleBrush('brush-2');
-            this.brushSystem.update(this.activeRotor, 0);
-            this._syncCircuitInstant();
-          }
-        }
-        if (code === 'Space' && this.mirrorSystem) {
-          this.mirrorSystem.toggleSwitch('switch-1');
-          this._syncBeamInstant();
-        }
+      if (state !== AppStates.PLAYING) return;
+
+      if (code === 'Digit1' && this.brushSystem?.getBrushState('brush-1')?.active) {
+        consume();
+        this.brushSystem.toggleBrush('brush-1');
+        this.brushSystem.update(this.activeRotor, 0);
+        this._syncCircuitInstant();
+      } else if (code === 'Digit2' && this.brushSystem?.getBrushState('brush-2')?.active) {
+        consume();
+        this.brushSystem.toggleBrush('brush-2');
+        this.brushSystem.update(this.activeRotor, 0);
+        this._syncCircuitInstant();
+      } else if (
+        code === 'Space' &&
+        this.mirrorSystem?.getAllSwitches().some((sw) => sw.id === 'switch-1' && sw.active)
+      ) {
+        consume();
+        this.mirrorSystem.toggleSwitch('switch-1');
+        this._syncBeamInstant();
       }
     });
 

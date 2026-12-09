@@ -28,12 +28,14 @@ export class InputManager {
       isDown: false,
       button: -1
     };
+    this._activePointerId = null;
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
     this._onPointerMove = this._onPointerMove.bind(this);
     this._onPointerDown = this._onPointerDown.bind(this);
     this._onPointerUp = this._onPointerUp.bind(this);
+    this._onPointerCancel = this._onPointerCancel.bind(this);
     this._onPointerLeave = this._onPointerLeave.bind(this);
     this._onWindowBlur = this._onWindowBlur.bind(this);
 
@@ -48,6 +50,7 @@ export class InputManager {
     this.canvas.addEventListener('pointermove', this._onPointerMove);
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
     window.addEventListener('pointerup', this._onPointerUp);
+    window.addEventListener('pointercancel', this._onPointerCancel);
     this.canvas.addEventListener('pointerleave', this._onPointerLeave);
   }
 
@@ -68,29 +71,37 @@ export class InputManager {
 
   _updatePointerFromEvent(event) {
     const rect = this.canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const normX = (event.clientX - rect.left) / rect.width;
-    const normY = (event.clientY - rect.top) / rect.height;
+    const borderLeft = this.canvas.clientLeft || 0;
+    const borderTop = this.canvas.clientTop || 0;
+    const width = rect.width - borderLeft * 2;
+    const height = rect.height - borderTop * 2;
+    if (width <= 0 || height <= 0) return;
+    const normX = (event.clientX - rect.left - borderLeft) / width;
+    const normY = (event.clientY - rect.top - borderTop) / height;
     this.pointer.x = clamp(normX * this.logicalWidth, 0, this.logicalWidth);
     this.pointer.y = clamp(normY * this.logicalHeight, 0, this.logicalHeight);
   }
 
-  _onKeyDown(event) {
-    const tag = event.target?.tagName;
-    const isFormControl = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-    if (!isFormControl && (event.code === 'Space' || event.code.startsWith('Arrow'))) {
-      event.preventDefault();
-    }
+  _isEditableTarget(target) {
+    if (!target || typeof target !== 'object') return false;
+    if (target.isContentEditable) return true;
+    const tag = target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    return Boolean(target.closest?.('[contenteditable=""], [contenteditable="true"], [role="textbox"]'));
+  }
 
-    if (!this._downKeys.has(event.code)) {
-      this._justPressedKeys.add(event.code);
-      this.eventBus.emit('input:keydown', {
-        code: event.code,
-        key: event.key,
-        repeat: event.repeat
-      });
-    }
+  _onKeyDown(event) {
+    if (this._downKeys.has(event.code) || event.repeat) return;
     this._downKeys.add(event.code);
+    if (this._isEditableTarget(event.target)) return;
+
+    this._justPressedKeys.add(event.code);
+    this.eventBus.emit('input:keydown', {
+      code: event.code,
+      key: event.key,
+      repeat: Boolean(event.repeat),
+      consume: () => event.preventDefault()
+    });
   }
 
   _onKeyUp(event) {
@@ -99,6 +110,7 @@ export class InputManager {
   }
 
   _onPointerMove(event) {
+    if (event.isPrimary === false) return;
     this.pointer.isInside = true;
     this._updatePointerFromEvent(event);
     this.eventBus.emit('input:pointermove', {
@@ -108,27 +120,40 @@ export class InputManager {
   }
 
   _onPointerDown(event) {
+    if (event.isPrimary === false) return;
+    if (this.pointer.isDown && event.pointerId !== this._activePointerId) return;
     this.pointer.isInside = true;
     this.pointer.isDown = true;
     this.pointer.button = event.button;
+    this._activePointerId = event.pointerId;
     this._updatePointerFromEvent(event);
     this.eventBus.emit('input:pointerdown', {
       x: this.pointer.x,
       y: this.pointer.y,
-      button: event.button
+      button: event.button,
+      pointerType: event.pointerType
     });
   }
 
   _onPointerUp(event) {
-    if (!this.pointer.isDown) return;
+    if (!this.pointer.isDown || event.pointerId !== this._activePointerId) return;
     this.pointer.isDown = false;
     this.pointer.button = -1;
+    this._activePointerId = null;
     this._updatePointerFromEvent(event);
     this.eventBus.emit('input:pointerup', {
       x: this.pointer.x,
       y: this.pointer.y,
-      button: event.button
+      button: event.button,
+      pointerType: event.pointerType
     });
+  }
+
+  _onPointerCancel(event) {
+    if (event.pointerId !== this._activePointerId) return;
+    this.pointer.isDown = false;
+    this.pointer.button = -1;
+    this._activePointerId = null;
   }
 
   _onPointerLeave() {
@@ -136,9 +161,15 @@ export class InputManager {
   }
 
   _onWindowBlur() {
+    this.clearTransientState();
+  }
+
+  clearTransientState() {
     this._downKeys.clear();
     this._justPressedKeys.clear();
     this.pointer.isDown = false;
+    this.pointer.button = -1;
+    this._activePointerId = null;
   }
 
   destroy() {
@@ -148,6 +179,7 @@ export class InputManager {
     this.canvas.removeEventListener('pointermove', this._onPointerMove);
     this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     window.removeEventListener('pointerup', this._onPointerUp);
+    window.removeEventListener('pointercancel', this._onPointerCancel);
     this.canvas.removeEventListener('pointerleave', this._onPointerLeave);
   }
 }

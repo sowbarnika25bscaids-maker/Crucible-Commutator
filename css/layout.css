@@ -63,6 +63,7 @@ body {
   width: 100%;
   height: 100%;
   background: #0b0e14;
+  touch-action: none;
 }
 
 /* When playing, paused, won, or lost, preserve exact 16:9 framing inside viewport */
