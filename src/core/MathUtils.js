@@ -65,3 +65,24 @@ export function pointInCircle(px, py, cx, cy, radius) {
 export function pointInRect(px, py, rx, ry, rw, rh) {
   return px >= rx && px <= rx + rw && py >= ry && py <= ry + rh;
 }
+
+/**
+ * Determine whether line segment (x1, y1)-(x2, y2) intersects circle (cx, cy, radius).
+ */
+export function segmentIntersectsCircle(x1, y1, x2, y2, cx, cy, radius) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+
+  if (lenSq <= 1e-9) {
+    return pointInCircle(x1, y1, cx, cy, radius);
+  }
+
+  const t = clamp(((cx - x1) * dx + (cy - y1) * dy) / lenSq, 0, 1);
+  const closestX = x1 + t * dx;
+  const closestY = y1 + t * dy;
+  const distX = closestX - cx;
+  const distY = closestY - cy;
+
+  return distX * distX + distY * distY <= radius * radius;
+}

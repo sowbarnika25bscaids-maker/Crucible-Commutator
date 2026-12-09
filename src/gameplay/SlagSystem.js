@@ -1,23 +1,26 @@
-import { clamp } from '../core/MathUtils.js';
+import { clamp, segmentIntersectsCircle } from '../core/MathUtils.js';
+import { CircuitStates } from './CircuitSimulator.js';
 
 export const SlagStates = Object.freeze({
   TELEGRAPH: 'TELEGRAPH',
   MOLTEN: 'MOLTEN',
   COOLING: 'COOLING',
-  CRUSTED: 'CRUSTED'
+  CRUSTED: 'CRUSTED',
+  CLEARED: 'CLEARED'
 });
 
 const VALID_TRANSITIONS = Object.freeze({
   [SlagStates.TELEGRAPH]: SlagStates.MOLTEN,
   [SlagStates.MOLTEN]: SlagStates.COOLING,
   [SlagStates.COOLING]: SlagStates.CRUSTED,
-  [SlagStates.CRUSTED]: null
+  [SlagStates.CRUSTED]: SlagStates.CLEARED,
+  [SlagStates.CLEARED]: null
 });
 
 /**
  * Reusable molten-slag hazard management system.
  * Drives deterministic delta-time lifecycle transitions:
- * TELEGRAPH -> MOLTEN -> COOLING -> CRUSTED.
+ * TELEGRAPH -> MOLTEN -> COOLING -> CRUSTED -> CLEARED (via active DC beam heating).
  */
 export class SlagSystem {
   /**
@@ -29,6 +32,8 @@ export class SlagSystem {
       const initialState = Object.values(SlagStates).includes(cfg.initialState)
         ? cfg.initialState
         : SlagStates.TELEGRAPH;
+      const requiredHeat = Math.max(0.1, Number(cfg.requiredHeat) || 2.0);
+      const heatRate = Math.max(0.05, Number(cfg.heatRate) || 1.0);
 
       const item = {
         id: cfg.id ?? `slag-${index + 1}`,
@@ -44,6 +49,12 @@ export class SlagSystem {
         telegraphDuration: Math.max(0.1, Number(cfg.telegraphDuration) || 2.5),
         moltenDuration: Math.max(0.1, Number(cfg.moltenDuration) || 3.0),
         coolingDuration: Math.max(0.1, Number(cfg.coolingDuration) || 3.5),
+        requiredHeat,
+        heatRate,
+        heatProgress: 0,
+        heatRatio: 0,
+        isHeating: false,
+        clearTimer: 0,
         active: cfg.active !== undefined ? Boolean(cfg.active) : true,
         intensity: 0,
         progress: 0,
@@ -74,6 +85,9 @@ export class SlagSystem {
   }
 
   _updateVisualMetrics(item) {
+    item.heatProgress = clamp(item.heatProgress, 0, item.requiredHeat);
+    item.heatRatio = clamp(item.heatProgress / item.requiredHeat, 0, 1);
+
     if (item.state === SlagStates.TELEGRAPH) {
       item.progress = clamp(item.stateTimer / item.telegraphDuration, 0, 1);
       item.intensity = 0.25 + item.progress * 0.35;
@@ -83,42 +97,103 @@ export class SlagSystem {
     } else if (item.state === SlagStates.COOLING) {
       item.progress = clamp(item.stateTimer / item.coolingDuration, 0, 1);
       item.intensity = clamp(1.0 - item.progress * 0.85, 0.15, 1.0);
-    } else {
-      // CRUSTED remains solid and stable
+    } else if (item.state === SlagStates.CRUSTED) {
       item.progress = 1;
-      item.intensity = 0.05;
+      item.intensity = 0.05 + item.heatRatio * 0.85;
+    } else {
+      // CLEARED remains resolved and stable
+      item.progress = 1;
+      item.intensity = 0;
     }
   }
 
+  _isBeamHeatingAllowed(beamState, circuitState) {
+    if (!beamState || !beamState.enabled) return false;
+    if (!Array.isArray(beamState.segments) || beamState.segments.length === 0) return false;
+    if (circuitState && circuitState.state !== CircuitStates.VALID_DC) return false;
+    return true;
+  }
+
+  _doesBeamIntersectSlag(beamState, item) {
+    for (const seg of beamState.segments) {
+      if (segmentIntersectsCircle(seg.x1, seg.y1, seg.x2, seg.y2, item.x, item.y, item.radius)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
-   * Advance all active slag lifecycles using delta time (seconds).
+   * Advance all active slag lifecycles and apply beam heating to CRUSTED slag.
    * @param {number} dt Fixed simulation delta time in seconds
+   * @param {Object | null} [beamState=null] Current BeamSystem snapshot
+   * @param {Object | null} [circuitState=null] Current CircuitSimulator snapshot
    */
-  update(dt) {
+  update(dt, beamState = null, circuitState = null) {
     if (dt <= 0) return;
+
+    const beamCanHeat = this._isBeamHeatingAllowed(beamState, circuitState);
 
     for (const item of this._slagItems) {
       if (!item.active) continue;
 
-      if (item.state === SlagStates.CRUSTED) {
+      item.isHeating = false;
+
+      if (item.state === SlagStates.CLEARED) {
         item.stateTimer += dt;
+        item.clearTimer += dt;
         this._updateVisualMetrics(item);
         continue;
       }
 
-      let remainingDt = dt;
-      while (remainingDt > 0 && item.state !== SlagStates.CRUSTED) {
-        const duration = this._getDurationForState(item, item.state);
-        const timeLeft = duration - item.stateTimer;
+      let heatDt = dt;
 
-        if (remainingDt >= timeLeft) {
-          remainingDt -= Math.max(0, timeLeft);
-          const transitioned = this._advanceState(item);
+      if (item.state !== SlagStates.CRUSTED) {
+        let remainingDt = dt;
+        while (
+          remainingDt > 0 &&
+          item.state !== SlagStates.CRUSTED &&
+          item.state !== SlagStates.CLEARED
+        ) {
+          const duration = this._getDurationForState(item, item.state);
+          const timeLeft = duration - item.stateTimer;
+
+          if (remainingDt >= timeLeft) {
+            remainingDt -= Math.max(0, timeLeft);
+            const transitioned = this._advanceState(item);
+            item.stateTimer = 0;
+            if (!transitioned) break;
+          } else {
+            item.stateTimer += remainingDt;
+            remainingDt = 0;
+          }
+        }
+
+        // Only CRUSTED slag may accumulate heat; carry over only the post-transition remainder
+        if (item.state !== SlagStates.CRUSTED) {
+          this._updateVisualMetrics(item);
+          continue;
+        }
+        heatDt = remainingDt;
+      } else {
+        item.stateTimer += dt;
+      }
+
+      // Apply beam heating strictly to CRUSTED slag intersected by an active VALID_DC beam
+      if (
+        item.state === SlagStates.CRUSTED &&
+        heatDt > 0 &&
+        beamCanHeat &&
+        this._doesBeamIntersectSlag(beamState, item)
+      ) {
+        item.isHeating = true;
+        item.heatProgress = clamp(item.heatProgress + item.heatRate * heatDt, 0, item.requiredHeat);
+
+        if (item.heatProgress >= item.requiredHeat) {
+          this._advanceState(item);
           item.stateTimer = 0;
-          if (!transitioned) break;
-        } else {
-          item.stateTimer += remainingDt;
-          remainingDt = 0;
+          item.clearTimer = 0;
+          item.isHeating = false;
         }
       }
 
@@ -140,11 +215,15 @@ export class SlagSystem {
     return this._slagItems.map((item) => ({ ...item }));
   }
 
-  /** Reset all slag obstacles back to their initial lifecycle state. */
+  /** Reset all slag obstacles back to their initial lifecycle state and zero heat. */
   reset() {
     for (const item of this._slagItems) {
       item.state = item.initialState;
       item.stateTimer = 0;
+      item.heatProgress = 0;
+      item.heatRatio = 0;
+      item.isHeating = false;
+      item.clearTimer = 0;
       this._updateVisualMetrics(item);
     }
   }
@@ -166,6 +245,8 @@ export class SlagSystem {
         telegraphDuration: 2.5,
         moltenDuration: 3.0,
         coolingDuration: 3.5,
+        requiredHeat: 2.0,
+        heatRate: 1.0,
         active: true
       }
     ]);
