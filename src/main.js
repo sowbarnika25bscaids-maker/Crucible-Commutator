@@ -4,6 +4,7 @@ import { StateMachine, AppStates } from './core/StateMachine.js';
 import { InputManager } from './core/InputManager.js';
 import { CanvasRenderer, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './render/CanvasRenderer.js';
 import { CommutatorRotor } from './gameplay/CommutatorRotor.js';
+import { BrushSystem } from './gameplay/BrushSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { UIManager } from './ui/UIManager.js';
@@ -34,6 +35,8 @@ class MoltenSlagApp {
       score: 0
     };
     this.activeRotor = null;
+    this.brushSystem = null;
+    this._hoveredBrushId = null;
 
     const initialSettings = this.saveManager.getSettings();
     this.renderer.setReducedParticles(initialSettings.reducedParticles);
@@ -74,6 +77,11 @@ class MoltenSlagApp {
       requestAnimationFrame(() => this.renderer.resize());
       this.loop.setPaused(false);
 
+      if (nextState !== AppStates.PLAYING) {
+        this._hoveredBrushId = null;
+        this.canvas.style.cursor = 'default';
+      }
+
       if (nextState === AppStates.PAUSED) {
         this.uiManager.updateHud({
           elapsedSec: this.session.elapsedSec,
@@ -99,6 +107,38 @@ class MoltenSlagApp {
       if (code === 'KeyR' && (state === AppStates.PLAYING || state === AppStates.PAUSED)) {
         this.restartLevel();
       }
+
+      if (state === AppStates.PLAYING && this.brushSystem) {
+        if (code === 'Digit1') {
+          this.brushSystem.toggleBrush('brush-1');
+          this.brushSystem.update(this.activeRotor, 0);
+        } else if (code === 'Digit2') {
+          this.brushSystem.toggleBrush('brush-2');
+          this.brushSystem.update(this.activeRotor, 0);
+        }
+      }
+    });
+
+    this.eventBus.on('input:pointermove', ({ x, y }) => {
+      if (this.stateMachine.current !== AppStates.PLAYING || !this.brushSystem) {
+        this._hoveredBrushId = null;
+        this.canvas.style.cursor = 'default';
+        return;
+      }
+      const hit = this.brushSystem.getBrushAtPoint(x, y);
+      this._hoveredBrushId = hit ? hit.id : null;
+      this.canvas.style.cursor = hit ? 'pointer' : 'default';
+    });
+
+    this.eventBus.on('input:pointerdown', ({ x, y, button }) => {
+      if (button !== 0 || this.stateMachine.current !== AppStates.PLAYING || !this.brushSystem) {
+        return;
+      }
+      const hit = this.brushSystem.getBrushAtPoint(x, y);
+      if (hit) {
+        this.brushSystem.toggleBrush(hit.id);
+        this.brushSystem.update(this.activeRotor, 0);
+      }
     });
   }
 
@@ -109,6 +149,9 @@ class MoltenSlagApp {
     this.session.elapsedSec = 0;
     this.session.score = 0;
     this.activeRotor = CommutatorRotor.createLevel1Default(LOGICAL_WIDTH * 0.5, 374);
+    this.brushSystem = BrushSystem.createLevel1Default(this.activeRotor);
+    this._hoveredBrushId = null;
+    this.canvas.style.cursor = 'default';
 
     this.stateMachine.clearHistory();
     this.uiManager.setActiveLevel(this.session.levelId);
@@ -133,6 +176,8 @@ class MoltenSlagApp {
     this.session.elapsedSec = 0;
     this.session.score = 0;
     this.activeRotor?.reset();
+    this.brushSystem?.reset();
+    this.brushSystem?.update(this.activeRotor, 0);
     this.uiManager.updateHud({
       elapsedSec: 0,
       score: 0,
@@ -145,6 +190,9 @@ class MoltenSlagApp {
 
   exitLevel() {
     this.activeRotor = null;
+    this.brushSystem = null;
+    this._hoveredBrushId = null;
+    this.canvas.style.cursor = 'default';
     this.stateMachine.clearHistory();
     this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
   }
@@ -159,6 +207,7 @@ class MoltenSlagApp {
     if (state === AppStates.PLAYING) {
       this.session.elapsedSec += dt;
       this.activeRotor?.update(dt);
+      this.brushSystem?.update(this.activeRotor, dt);
       this.uiManager.updateHud({
         elapsedSec: this.session.elapsedSec,
         score: this.session.score,
@@ -179,6 +228,8 @@ class MoltenSlagApp {
       isPaused,
       levelMeta: getLevelMeta(this.session.levelId),
       rotor: this.activeRotor,
+      brushes: this.brushSystem ? this.brushSystem.getAllBrushes() : null,
+      hoveredBrushId: this._hoveredBrushId,
       alpha,
       pointer: this.input.pointer,
       elapsedSec

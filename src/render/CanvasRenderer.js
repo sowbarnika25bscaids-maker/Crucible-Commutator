@@ -1,5 +1,6 @@
 import { clamp } from '../core/MathUtils.js';
 import { RotorRenderer } from './RotorRenderer.js';
+import { BrushRenderer } from './BrushRenderer.js';
 
 export const LOGICAL_WIDTH = 1280;
 export const LOGICAL_HEIGHT = 720;
@@ -17,6 +18,7 @@ export class CanvasRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.rotorRenderer = new RotorRenderer();
+    this.brushRenderer = new BrushRenderer();
     this._dpr = 1;
     this._backingWidth = LOGICAL_WIDTH;
     this._backingHeight = LOGICAL_HEIGHT;
@@ -93,7 +95,17 @@ export class CanvasRenderer {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const { isGameScreen, isPaused, levelMeta, rotor, alpha = 0, pointer, elapsedSec } = viewModel;
+    const {
+      isGameScreen,
+      isPaused,
+      levelMeta,
+      rotor,
+      brushes = null,
+      hoveredBrushId = null,
+      alpha = 0,
+      pointer,
+      elapsedSec
+    } = viewModel;
 
     // Reset transform and clear backing store
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -119,7 +131,7 @@ export class CanvasRenderer {
     this._drawEmbers(ctx);
 
     if (isGameScreen) {
-      this._drawGameplayStage(ctx, levelMeta, rotor, alpha, pointer, elapsedSec, isPaused);
+      this._drawGameplayStage(ctx, levelMeta, rotor, brushes, hoveredBrushId, alpha, pointer, elapsedSec, isPaused);
     }
   }
 
@@ -191,9 +203,15 @@ export class CanvasRenderer {
     }
   }
 
-  _drawGameplayStage(ctx, levelMeta, rotor, alpha, pointer, elapsedSec, isPaused) {
+  _drawGameplayStage(ctx, levelMeta, rotor, brushes, hoveredBrushId, alpha, pointer, elapsedSec, isPaused) {
     if (rotor) {
       this.rotorRenderer.render(ctx, rotor, isPaused ? 0 : alpha, elapsedSec);
+      if (brushes) {
+        this.brushRenderer.render(ctx, rotor, brushes, {
+          hoveredBrushId: isPaused ? null : hoveredBrushId,
+          elapsedSec
+        });
+      }
     } else {
       this._drawGameplayPlaceholderStage(ctx, levelMeta, elapsedSec, isPaused);
     }
