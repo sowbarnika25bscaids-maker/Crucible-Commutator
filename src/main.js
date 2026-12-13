@@ -216,7 +216,6 @@ class MoltenSlagApp {
   }
 
   launchLevel(levelId) {
-    this._tutorialMode = Number(levelId) === 1 ? 'tutorial' : 'skipped';
     let levelConfig;
     try {
       levelConfig = this.levelLoader.loadLevel(levelId);
@@ -228,6 +227,7 @@ class MoltenSlagApp {
 
     if (!this.saveManager.isLevelUnlocked(levelConfig.id)) return false;
 
+    this._tutorialMode = levelConfig.id === 1 ? 'tutorial' : 'skipped';
     try {
       this._initializeLevelFromConfig(levelConfig);
     } catch (error) {

@@ -74,32 +74,49 @@ export class SaveManager {
   }
 
   _normalize(parsed, fallback) {
-    if (!parsed || typeof parsed !== 'object') return fallback;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return fallback;
 
     const mergedLevels = { ...fallback.levels };
+    let highestCompleted = 0;
     if (parsed.levels && typeof parsed.levels === 'object') {
       for (const lvl of CAMPAIGN_LEVELS) {
         const incoming = parsed.levels[lvl.id];
         if (incoming && typeof incoming === 'object') {
+          const completed = Boolean(incoming.completed);
+          if (completed && lvl.id > highestCompleted) {
+            highestCompleted = lvl.id;
+          }
           mergedLevels[lvl.id] = {
-            completed: Boolean(incoming.completed),
+            completed,
             bestScore: Number.isFinite(incoming.bestScore) ? Math.max(0, incoming.bestScore) : 0,
             stars: Number.isFinite(incoming.stars) ? Math.min(3, Math.max(0, incoming.stars)) : 0,
-            bestTime: Number.isFinite(incoming.bestTime) ? incoming.bestTime : null,
+            bestTime: Number.isFinite(incoming.bestTime) && incoming.bestTime >= 0 ? incoming.bestTime : null,
             bestPerformance: Number.isFinite(incoming.bestPerformance) ? Math.max(0, incoming.bestPerformance) : 0
           };
         }
       }
     }
 
-    const unlocked = Number.isInteger(parsed.unlockedLevel)
+    const campaignCompleted =
+      Boolean(parsed.campaignCompleted) || Boolean(mergedLevels[MAX_PLAYABLE_LEVEL_ID]?.completed);
+    if (campaignCompleted && mergedLevels[MAX_PLAYABLE_LEVEL_ID]) {
+      mergedLevels[MAX_PLAYABLE_LEVEL_ID].completed = true;
+      highestCompleted = MAX_PLAYABLE_LEVEL_ID;
+    }
+
+    let unlocked = Number.isInteger(parsed.unlockedLevel)
       ? Math.min(MAX_PLAYABLE_LEVEL_ID, Math.max(1, parsed.unlockedLevel))
       : 1;
+    if (campaignCompleted) {
+      unlocked = MAX_PLAYABLE_LEVEL_ID;
+    } else if (highestCompleted > 0) {
+      unlocked = Math.max(unlocked, Math.min(MAX_PLAYABLE_LEVEL_ID, highestCompleted + 1));
+    }
 
     return {
       version: SAVE_VERSION,
       unlockedLevel: unlocked,
-      campaignCompleted: Boolean(parsed.campaignCompleted) || Boolean(mergedLevels[MAX_PLAYABLE_LEVEL_ID]?.completed),
+      campaignCompleted,
       settings: {
         masterVolume: this._clampPct(parsed.settings?.masterVolume, DEFAULT_SETTINGS.masterVolume),
         sfxVolume: this._clampPct(parsed.settings?.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
