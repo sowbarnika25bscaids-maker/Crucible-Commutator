@@ -67,7 +67,7 @@ export const LEVEL_02_CONFIG = Object.freeze({
       x: 1035,
       y: 315,
       radius: 52,
-      initialStep: 6,
+      initialStep: 0,
       active: true,
       linkedSwitchId: 'h2-switch-1'
     })

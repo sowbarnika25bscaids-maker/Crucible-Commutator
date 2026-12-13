@@ -43,7 +43,7 @@ The project delivers all **10 campaign halls** driven by a schema-validated data
 | Hall | Code | Name | Difficulty | Timer | Slag Targets | Objectives | Initial `M1` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `HALL 01` | Crucible Bay Alpha | Standard | 120s | 1 | 2 | 0° |
-| 2 | `HALL 02` | Copper Pour No. 2 | Standard+ | 150s | 2 | 3 | 270° |
+| 2 | `HALL 02` | Copper Pour No. 2 | Standard+ | 150s | 2 | 3 | 0° |
 | 3 | `HALL 03` | The Molten Crossroads | Elevated | 180s | 4 | 5 | 0° |
 | 4 | `HALL 04` | The Furnace Junction | Advanced | 210s | 7 | 8 | 0° |
 | 5 | `HALL 05` | The Crucible's Edge | Hard | 200s | 8 | 9 | 0° |
