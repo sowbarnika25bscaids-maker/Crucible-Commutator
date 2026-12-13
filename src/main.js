@@ -15,6 +15,7 @@ import { CollisionSystem } from './gameplay/CollisionSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
 import { LevelLoader } from './levels/LevelLoader.js';
+import { TutorialSystem } from './gameplay/TutorialSystem.js';
 import { UIManager } from './ui/UIManager.js';
 import { MenuController } from './ui/MenuController.js';
 import { SettingsController } from './ui/SettingsController.js';
@@ -52,6 +53,8 @@ class MoltenSlagApp {
     this.objectiveSystem = null;
     this.levelTimer = null;
     this.collisionSystem = null;
+    this.tutorialSystem = null;
+    this._tutorialMode = 'skipped';
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -62,7 +65,10 @@ class MoltenSlagApp {
     this.uiManager = new UIManager(this.stateMachine, this.eventBus, this.saveManager, {
       onTogglePause: () => this.togglePause(),
       onRestartLevel: () => this.restartLevel(),
-      onExitLevel: () => this.exitLevel()
+      onExitLevel: () => this.exitLevel(),
+      onStartTutorial: () => this.startTutorial(),
+      onSkipTutorial: () => this.skipTutorial(),
+      onReplayTutorial: () => this.replayTutorial()
     });
 
     this.menuController = new MenuController(
@@ -100,6 +106,9 @@ class MoltenSlagApp {
         this._hoveredBrushId = null;
         this._hoveredSwitchId = null;
         this.canvas.style.cursor = 'default';
+        this.uiManager.hideTutorial();
+      } else if (this.tutorialSystem) {
+        this.uiManager.updateTutorial(this.tutorialSystem.getState());
       }
 
       if (nextState === AppStates.PAUSED) {
@@ -168,6 +177,7 @@ class MoltenSlagApp {
       const hitBrush = this.brushSystem?.getBrushAtPoint(x, y) ?? null;
       if (hitBrush) {
         this.brushSystem.toggleBrush(hitBrush.id);
+        this.tutorialSystem?.recordBrushInteraction(hitBrush.id);
         this.brushSystem.update(this.activeRotor, 0);
         this._syncCircuitInstant();
         return;
@@ -179,6 +189,7 @@ class MoltenSlagApp {
         if (now - this._lastSwitchClickMs < 40) return;
         this._lastSwitchClickMs = now;
         this.mirrorSystem.toggleSwitch(hitSwitch.id);
+        this.tutorialSystem?.recordMirrorInteraction(hitSwitch.id);
         this._syncBeamInstant();
       }
     });
@@ -189,6 +200,7 @@ class MoltenSlagApp {
     const brush = brushes[index];
     if (!brush || !brush.active) return false;
     this.brushSystem.toggleBrush(brush.id);
+    this.tutorialSystem?.recordBrushInteraction(brush.id);
     this.brushSystem.update(this.activeRotor, 0);
     this._syncCircuitInstant();
     return true;
@@ -198,11 +210,13 @@ class MoltenSlagApp {
     const sw = this.mirrorSystem?.getAllSwitches().find((item) => item.active);
     if (!sw) return false;
     this.mirrorSystem.toggleSwitch(sw.id);
+    this.tutorialSystem?.recordMirrorInteraction(sw.id);
     this._syncBeamInstant();
     return true;
   }
 
   launchLevel(levelId) {
+    this._tutorialMode = 'tutorial';
     let levelConfig;
     try {
       levelConfig = this.levelLoader.loadLevel(levelId);
@@ -237,7 +251,27 @@ class MoltenSlagApp {
       this.objectiveSystem.getProgress()
     );
     this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
+    this.uiManager.updateTutorial(this.tutorialSystem.getState());
     return true;
+  }
+
+  startTutorial() {
+    if (this.stateMachine.current !== AppStates.PLAYING) return;
+    this._tutorialMode = 'tutorial';
+    if (this.tutorialSystem?.start()) {
+      this.uiManager.updateTutorial(this.tutorialSystem.getState());
+    }
+  }
+
+  skipTutorial() {
+    this._tutorialMode = 'skipped';
+    this.tutorialSystem?.skip();
+    this.uiManager.hideTutorial();
+  }
+
+  replayTutorial() {
+    this._tutorialMode = 'tutorial';
+    this.restartLevel();
   }
 
   _initializeLevelFromConfig(levelConfig) {
@@ -276,6 +310,9 @@ class MoltenSlagApp {
       eventBus: this.eventBus
     });
     this.collisionSystem = new CollisionSystem();
+    this.tutorialSystem = new TutorialSystem({
+      enabled: this._tutorialMode !== 'skipped'
+    });
 
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
@@ -295,6 +332,7 @@ class MoltenSlagApp {
     this.objectiveSystem = null;
     this.levelTimer = null;
     this.collisionSystem = null;
+    this.tutorialSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -349,6 +387,7 @@ class MoltenSlagApp {
       this.objectiveSystem ? this.objectiveSystem.getObjectives() : [],
       this.objectiveSystem ? this.objectiveSystem.getProgress() : null
     );
+    this.uiManager.updateTutorial(this.tutorialSystem?.getState() ?? null);
     const curState = this.stateMachine.current;
     if (curState === AppStates.PAUSED || curState === AppStates.WIN || curState === AppStates.LOSE) {
       this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
@@ -367,6 +406,7 @@ class MoltenSlagApp {
     this.objectiveSystem = null;
     this.levelTimer = null;
     this.collisionSystem = null;
+    this.tutorialSystem = null;
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
@@ -379,6 +419,7 @@ class MoltenSlagApp {
     });
     this.uiManager.updateCircuitHud(null);
     this.uiManager.updateObjectiveHud([], null);
+    this.uiManager.hideTutorial();
     this.stateMachine.clearHistory();
     this.stateMachine.transition(AppStates.DASHBOARD, { pushHistory: false });
   }
@@ -440,6 +481,16 @@ class MoltenSlagApp {
       });
 
       this.uiManager.updateCircuitHud(circuitState);
+      if (this.tutorialSystem) {
+        this.tutorialSystem.update({
+          applicationState: state,
+          circuitState,
+          beamState: updatedBeamState,
+          slagItems,
+          objectiveProgress: this.objectiveSystem?.getProgress() ?? null
+        });
+        this.uiManager.updateTutorial(this.tutorialSystem.getState());
+      }
       if (this.objectiveSystem) {
         this.uiManager.updateObjectiveHud(
           this.objectiveSystem.getObjectives(),

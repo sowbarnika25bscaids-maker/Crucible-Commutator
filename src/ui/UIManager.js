@@ -1,5 +1,6 @@
 import { AppStates } from '../core/StateMachine.js';
 import { getLevelMeta } from '../levels/CampaignRegistry.js';
+import { TutorialStages } from '../gameplay/TutorialSystem.js';
 
 const SCREEN_IDS = Object.freeze({
   [AppStates.MENU]: 'screen-menu',
@@ -70,12 +71,23 @@ export class UIManager {
     this.loseLevelSubtitle = document.getElementById('lose-level-subtitle');
     this.loseElapsedTime = document.getElementById('lose-elapsed-time');
     this.loseObjectivesSummary = document.getElementById('lose-objectives-summary');
+    this.tutorialPanel = document.getElementById('tutorial-panel');
+    this.tutorialTag = document.getElementById('tutorial-tag');
+    this.tutorialTitle = document.getElementById('tutorial-title');
+    this.tutorialMessage = document.getElementById('tutorial-message');
+    this.tutorialTarget = document.getElementById('tutorial-target');
+    this.tutorialProgress = document.getElementById('tutorial-progress');
+    this.tutorialProgressBar = document.getElementById('tutorial-progress-bar');
+    this.tutorialPrimaryButton = document.getElementById('tutorial-btn-primary');
+    this.tutorialSkipButton = document.getElementById('tutorial-btn-skip');
+    this.tutorialReplayButton = document.getElementById('tutorial-btn-replay');
 
     this._lastCircuitUiKey = '';
     this._lastObjectiveUiKey = '';
 
     this._bindNavigationEvents();
     this._bindHudAndPauseEvents();
+    this._bindTutorialEvents();
     this.applySettings(this.saveManager.getSettings());
   }
 
@@ -148,6 +160,18 @@ export class UIManager {
     });
   }
 
+  _bindTutorialEvents() {
+    this.tutorialPrimaryButton?.addEventListener('click', () => {
+      this.callbacks.onStartTutorial?.();
+    });
+    this.tutorialSkipButton?.addEventListener('click', () => {
+      this.callbacks.onSkipTutorial?.();
+    });
+    this.tutorialReplayButton?.addEventListener('click', () => {
+      this.callbacks.onReplayTutorial?.();
+    });
+  }
+
   /** Toggle control hint strip visibility from saved settings. */
   applySettings(settings) {
     if (this.hudControlHints) {
@@ -206,6 +230,106 @@ export class UIManager {
     if (this.loseLevelSubtitle) {
       this.loseLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
     }
+  }
+
+  updateTutorial(tutorialState) {
+    if (!this.tutorialPanel) return;
+    const state = tutorialState?.stage;
+    const isVisible = Boolean(tutorialState?.enabled);
+    this.tutorialPanel.classList.toggle('hidden', !isVisible);
+    if (!isVisible) return;
+
+    const content = this._getTutorialContent(state);
+    this.tutorialTag.textContent = content.tag;
+    this.tutorialTitle.textContent = content.title;
+    this.tutorialMessage.textContent = content.message;
+    this.tutorialTarget.textContent = content.target;
+    this.tutorialProgress.textContent =
+      `${tutorialState.progress.current} / ${tutorialState.progress.total}`;
+    this.tutorialProgressBar.style.width =
+      `${Math.round(tutorialState.progress.ratio * 100)}%`;
+
+    this.tutorialPrimaryButton.textContent = content.primaryText;
+    this.tutorialPrimaryButton.classList.toggle('hidden', !content.primaryText);
+    this.tutorialSkipButton.classList.toggle('hidden', state === TutorialStages.COMPLETED);
+    this.tutorialReplayButton.classList.toggle('hidden', state !== TutorialStages.COMPLETED);
+  }
+
+  hideTutorial() {
+    if (this.tutorialPanel) this.tutorialPanel.classList.add('hidden');
+  }
+
+  _getTutorialContent(stage) {
+    if (stage === TutorialStages.WELCOME) {
+      return {
+        tag: 'GUIDED START',
+        title: 'WELCOME TO THE FOUNDRY',
+        message: 'Maintain a positive and negative brush connection to power the commutator, direct the beam, and clear SLAG-1.',
+        target: 'START TUTORIAL',
+        primaryText: 'Start Tutorial'
+      };
+    }
+    if (stage === TutorialStages.BRUSH_CONTROLS) {
+      return {
+        tag: 'STEP 2 • BRUSHES',
+        title: 'OPERATE BOTH BRUSHES',
+        message: 'Press 1 or 2 to toggle Brush 1 or Brush 2. Clicking a brush station also works. Toggle both brushes once.',
+        target: '1 + 2 • TWO BRUSH STATIONS',
+        primaryText: ''
+      };
+    }
+    if (stage === TutorialStages.DC_POWER) {
+      return {
+        tag: 'STEP 3 • DC POWER',
+        title: 'ESTABLISH A VALID DC LOOP',
+        message: 'Amber (+) and cyan (−) contacts must both be active. Keep each brush engaged to reach VALID_DC.',
+        target: 'WAIT FOR VALID DC',
+        primaryText: ''
+      };
+    }
+    if (stage === TutorialStages.MIRROR_CONTROLS) {
+      return {
+        tag: 'STEP 4 • MIRROR M1',
+        title: 'ROTATE MIRROR SWITCH SW-1',
+        message: 'Press Space or tap the SW-1 switch to rotate Mirror M1 clockwise by 45 degrees.',
+        target: 'SPACE / TAP SW-1',
+        primaryText: ''
+      };
+    }
+    if (stage === TutorialStages.BEAM_REFLECTION) {
+      return {
+        tag: 'STEP 5 • BEAM',
+        title: 'FOLLOW THE REFLECTED BEAM',
+        message: 'The active beam follows Mirror M1. Adjust the mirror until the reflected path reaches SLAG-1.',
+        target: 'BEAM CONTACT • SLAG-1',
+        primaryText: ''
+      };
+    }
+    if (stage === TutorialStages.SLAG_CLEARING) {
+      return {
+        tag: 'STEP 6 • SLAG',
+        title: 'HEAT THE HARDENED CRUST',
+        message: 'Keep VALID_DC active and the reflected beam on the crust. The heating ring will fill until SLAG-1 clears.',
+        target: 'HEATING 0–100%',
+        primaryText: ''
+      };
+    }
+    if (stage === TutorialStages.OBJECTIVES) {
+      return {
+        tag: 'STEP 7 • OBJECTIVES',
+        title: 'COMPLETE BOTH OBJECTIVES',
+        message: 'Maintain VALID_DC and keep SLAG-1 cleared. The existing objective indicators track both goals.',
+        target: '2 / 2 • NORMAL WIN',
+        primaryText: ''
+      };
+    }
+    return {
+      tag: 'TUTORIAL COMPLETE',
+      title: 'FOUNDRY TRAINING COMPLETE',
+      message: 'You can replay this guide or continue normal Hall 01 controls.',
+      target: 'CONTINUE WITHOUT DUPLICATE WIN',
+      primaryText: ''
+    };
   }
 
   _formatTimer(seconds) {

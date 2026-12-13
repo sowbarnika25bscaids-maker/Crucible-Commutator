@@ -99,6 +99,103 @@
   color: var(--cyan-arc);
 }
 
+.tutorial-panel {
+  position: absolute;
+  z-index: calc(var(--z-hud) + 1);
+  top: 82px;
+  left: 50%;
+  width: min(440px, calc(100vw - 32px));
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(56, 232, 255, 0.42);
+  border-top: 3px solid var(--cyan-arc);
+  border-radius: var(--radius-sm);
+  background: rgba(10, 14, 20, 0.94);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.58), 0 0 18px rgba(56, 232, 255, 0.08);
+  backdrop-filter: blur(8px);
+}
+
+.tutorial-panel.hidden {
+  display: none;
+}
+
+.tutorial-head,
+.tutorial-target-row,
+.tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorial-tag,
+.tutorial-target-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--cyan-arc);
+}
+
+.tutorial-progress {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.tutorial-progress-track {
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid var(--border-steel);
+  border-radius: 999px;
+  background: var(--bg-recessed);
+}
+
+.tutorial-progress-bar {
+  height: 100%;
+  width: 14%;
+  background: linear-gradient(90deg, var(--copper-primary), var(--cyan-arc));
+  transition: width 220ms ease;
+}
+
+.tutorial-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+}
+
+.tutorial-message {
+  margin: 0;
+  min-height: 38px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.tutorial-target-row {
+  justify-content: flex-start;
+  padding: 6px 8px;
+  border: 1px solid var(--border-steel);
+  border-radius: 3px;
+  background: var(--bg-recessed);
+}
+
+.tutorial-target {
+  color: var(--amber-heat);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.tutorial-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
 /* Compact Left-Bay Telemetry Stack (Circuit Monitor + Objectives) */
 .hud-left-stack {
   align-self: flex-start;
@@ -351,6 +448,15 @@
   .hud-objective-panel {
     padding: 9px 10px;
     gap: 7px;
+  }
+
+  .tutorial-panel {
+    top: 68px;
+    width: min(390px, calc(100vw - 20px));
+  }
+
+  .tutorial-message {
+    font-size: 0.74rem;
   }
 }
 
