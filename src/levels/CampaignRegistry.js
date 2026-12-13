@@ -20,9 +20,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 3,
     code: 'HALL 03',
-    name: 'Slag Trough East',
+    name: 'The Molten Crossroads',
     difficulty: 'Elevated',
-    summary: 'Pulsing rotor velocity surges and station-fouling slag splashes.'
+    summary: 'Route the single mirror across three beam corridors and clear four slag targets.'
   },
   {
     id: 4,

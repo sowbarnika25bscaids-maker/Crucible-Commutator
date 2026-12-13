@@ -428,8 +428,8 @@ class MoltenSlagApp {
     if (this.stateMachine.current !== AppStates.PLAYING || !this.objectiveSystem?.isComplete()) {
       return;
     }
-    if (this.session.levelId === 1) {
-      this.saveManager.unlockNextLevel(1);
+    if (this.session.levelId === 1 || this.session.levelId === 2) {
+      this.saveManager.unlockNextLevel(this.session.levelId);
     }
     this.uiManager.setWinSummary({
       levelId: this.session.levelId,
