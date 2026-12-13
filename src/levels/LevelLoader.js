@@ -7,6 +7,7 @@ import { LEVEL_05_CONFIG } from './data/level05.js';
 import { LEVEL_06_CONFIG } from './data/level06.js';
 import { LEVEL_07_CONFIG } from './data/level07.js';
 import { LEVEL_08_CONFIG } from './data/level08.js';
+import { LEVEL_09_CONFIG } from './data/level09.js';
 
 const DEFAULT_LEVEL_DATA = Object.freeze({
   1: LEVEL_01_CONFIG,
@@ -16,7 +17,8 @@ const DEFAULT_LEVEL_DATA = Object.freeze({
   5: LEVEL_05_CONFIG,
   6: LEVEL_06_CONFIG,
   7: LEVEL_07_CONFIG,
-  8: LEVEL_08_CONFIG
+  8: LEVEL_08_CONFIG,
+  9: LEVEL_09_CONFIG
 });
 
 /**

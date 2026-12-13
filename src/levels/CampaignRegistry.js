@@ -61,9 +61,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 9,
     code: 'HALL 09',
-    name: 'High-Amperage Pit',
-    difficulty: 'Extreme',
-    summary: 'High-RPM coupled rotors and narrow bus stability margins.'
+    name: 'The Expert Furnace Trial',
+    difficulty: 'Expert',
+    summary: 'High-velocity rotor with narrow polarity windows and an upper-center SE beam relay.'
   },
   {
     id: 10,
