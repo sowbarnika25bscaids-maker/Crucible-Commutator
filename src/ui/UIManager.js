@@ -75,6 +75,7 @@ export class UIManager {
     this.winCompletionTime = document.getElementById('win-completion-time');
     this.winTimeRemaining = document.getElementById('win-time-remaining');
     this.winObjectivesSummary = document.getElementById('win-objectives-summary');
+    this.winNextButton = document.getElementById('win-btn-next');
     this.loseLevelSubtitle = document.getElementById('lose-level-subtitle');
     this.loseElapsedTime = document.getElementById('lose-elapsed-time');
     this.loseObjectivesSummary = document.getElementById('lose-objectives-summary');
@@ -148,6 +149,10 @@ export class UIManager {
 
     document.getElementById('pause-btn-exit')?.addEventListener('click', () => {
       this.callbacks.onExitLevel?.();
+    });
+
+    document.getElementById('win-btn-next')?.addEventListener('click', () => {
+      this.callbacks.onNextLevel?.();
     });
 
     document.getElementById('win-btn-restart')?.addEventListener('click', () => {
@@ -519,6 +524,15 @@ export class UIManager {
     }
     if (this.winObjectivesSummary && progress) {
       this.winObjectivesSummary.textContent = `${progress.completedCount} / ${progress.totalCount}`;
+    }
+    if (this.winNextButton) {
+      const nextId = Number(levelId) + 1;
+      const canAdvance = nextId >= 2 && nextId <= 10 && this.saveManager.isLevelUnlocked(nextId);
+      this.winNextButton.classList.toggle('hidden', !canAdvance);
+      if (canAdvance) {
+        const nextMeta = getLevelMeta(nextId);
+        this.winNextButton.textContent = `Next Level (${nextMeta.code})`;
+      }
     }
   }
 

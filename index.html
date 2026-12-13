@@ -193,8 +193,9 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button id="win-btn-restart" class="btn btn-primary" type="button">Restart Level</button>
-          <button id="win-btn-exit" class="btn btn-mechanical" type="button">Return to Dashboard</button>
+          <button id="win-btn-next" class="btn btn-primary" type="button">Next Level</button>
+          <button id="win-btn-restart" class="btn btn-mechanical" type="button">Restart Level</button>
+          <button id="win-btn-exit" class="btn btn-ghost" type="button">Return to Dashboard</button>
         </div>
       </div>
     </section>
@@ -336,8 +337,8 @@
                 <strong id="dash-total-score" class="kpi-value mono cyan">0</strong>
               </div>
               <div class="kpi-card">
-                <span class="kpi-label">COMPLETION RATE</span>
-                <strong id="dash-completion-pct" class="kpi-value mono">0%</strong>
+                <span class="kpi-label">CAMPAIGN STATUS</span>
+                <strong id="dash-campaign-status" class="kpi-value">NOT STARTED</strong>
               </div>
               <div class="kpi-card">
                 <span class="kpi-label">BEST PERFORMANCE</span>
@@ -400,9 +401,16 @@
             </div>
             <button id="stats-btn-reset" class="btn btn-danger btn-sm" type="button">Reset Stats</button>
           </div>
-          <div id="stats-kpi-grid" class="stats-grid"></div>
+          <div class="stats-section-block">
+            <h3 class="section-mini-title">LIFETIME OPERATOR TELEMETRY (ALL ATTEMPTS &amp; REPLAYS)</h3>
+            <div id="stats-kpi-grid" class="stats-grid"></div>
+          </div>
+          <div class="stats-section-block">
+            <h3 class="section-mini-title">CAMPAIGN STANDINGS &amp; BESTS</h3>
+            <div id="stats-campaign-grid" class="stats-grid stats-campaign-grid"></div>
+          </div>
           <div class="stats-table-wrap">
-            <h3 class="section-mini-title">HALL RECORDS</h3>
+            <h3 class="section-mini-title">PER-HALL RECORDS</h3>
             <div id="stats-hall-list" class="stats-hall-list"></div>
           </div>
         </div>

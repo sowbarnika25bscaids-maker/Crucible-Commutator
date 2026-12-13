@@ -7,17 +7,17 @@ export const MAX_LEVEL_SCORE = 99999;
  * Scoring weights (deterministic, zero RNG):
  * - Completion Base:     500 + levelId * 100   (600..1500)
  * - Slag Cleared:        clearedSlagCount * 150
- * - Valid DC Delivery:   min(800, round(validDcDurationSec * 12))
- * - Time Remaining:      round(remainingSec * 12)
+ * - Valid DC Delivery:   min(600, round(validDcDurationSec * 10))
+ * - Time Remaining:      round(remainingSec * 15)  [strictly > DC rate so stalling never pays]
  * - Efficiency Bonus:    round(efficiencyRatio * 400)  [based on stability + action parsimony]
  */
 export const SCORE_WEIGHTS = Object.freeze({
   BASE_FIXED: 500,
   BASE_PER_LEVEL: 100,
   PER_SLAG_CLEARED: 150,
-  PER_VALID_DC_SEC: 12,
-  MAX_VALID_DC_SCORE: 800,
-  PER_SECOND_REMAINING: 12,
+  PER_VALID_DC_SEC: 10,
+  MAX_VALID_DC_SCORE: 600,
+  PER_SECOND_REMAINING: 15,
   MAX_EFFICIENCY_BONUS: 400
 });
 
@@ -90,15 +90,15 @@ export class ScoringSystem {
   }
 
   /**
-   * Expected generous 3-star remaining-time ratio par for Hall 1..10.
-   * Calibrated from measured Level 1..10 clear times (~50% margin slower than optimal
-   * still earns 3 stars, avoiding perfection requirements).
+   * Expected 3-star remaining-time ratio par for Hall 1..10.
+   * Calibrated across measured Level 1..10 completion profiles so Efficient (~84% pace)
+   * and Excellent play earn 3 stars while Slow stays 1 star and Average lands cleanly in 2 stars.
    * @param {number} levelId
    * @returns {number}
    */
   static getThreeStarRemainingRatioPar(levelId) {
     const id = clamp(Math.round(Number(levelId) || 1), 1, 10);
-    return clamp(0.70 - (id - 1) * 0.038, 0.34, 0.72);
+    return clamp(0.78 - (id - 1) * 0.036, 0.45, 0.78);
   }
 
   /**

@@ -73,6 +73,7 @@ class MoltenSlagApp {
     this.uiManager = new UIManager(this.stateMachine, this.eventBus, this.saveManager, {
       onTogglePause: () => this.togglePause(),
       onRestartLevel: () => this.restartLevel(),
+      onNextLevel: () => this.nextLevel(),
       onExitLevel: () => this.exitLevel(),
       onStartTutorial: () => this.startTutorial(),
       onSkipTutorial: () => this.skipTutorial(),
@@ -469,6 +470,18 @@ class MoltenSlagApp {
     if (curState === AppStates.PAUSED || curState === AppStates.WIN || curState === AppStates.LOSE) {
       this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
     }
+  }
+
+  nextLevel() {
+    const currentId = Number(this.session.levelId);
+    if (!Number.isInteger(currentId) || currentId < 1 || currentId >= 10) {
+      return false;
+    }
+    const nextId = currentId + 1;
+    if (!this.saveManager.isLevelUnlocked(nextId)) {
+      return false;
+    }
+    return this.launchLevel(nextId);
   }
 
   exitLevel() {

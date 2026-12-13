@@ -34,7 +34,7 @@ if (!globalThis.window) {
     slagItems: [{ id: 's1', state: SlagStates.CLEARED }, { id: 's2', state: SlagStates.CRUSTED }],
     circuitState: { validDcDuration: 10, stability: 85 }
   });
-  assert.equal(live, 150 + 120);
+  assert.equal(live, 150 + 100);
 
   const huge = scoring.computeLiveScore({
     slagItems: Array.from({ length: 1000 }, (_, i) => ({ id: `s${i}`, state: SlagStates.CLEARED })),

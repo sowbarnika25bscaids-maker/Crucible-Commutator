@@ -85,7 +85,7 @@ export class MenuController {
     const completedEl = document.getElementById('dash-levels-completed');
     const totalStarsEl = document.getElementById('dash-total-stars');
     const totalScoreEl = document.getElementById('dash-total-score');
-    const completionPctEl = document.getElementById('dash-completion-pct');
+    const campaignStatusEl = document.getElementById('dash-campaign-status');
     const bestPerfEl = document.getElementById('dash-best-performance');
     const unlockedEl = document.getElementById('dash-unlocked-level');
     const continueSub = document.getElementById('dash-continue-sub');
@@ -102,7 +102,14 @@ export class MenuController {
     if (completedEl) completedEl.textContent = `${summary.completedCount} / ${summary.totalLevels}`;
     if (totalStarsEl) totalStarsEl.textContent = `${summary.totalStars} / ${summary.maxStars}`;
     if (totalScoreEl) totalScoreEl.textContent = summary.totalCampaignScore.toLocaleString();
-    if (completionPctEl) completionPctEl.textContent = `${summary.completionPct}%`;
+    if (campaignStatusEl) {
+      campaignStatusEl.textContent = summary.campaignCompleted
+        ? 'COMPLETE'
+        : summary.completedCount > 0
+          ? 'IN PROGRESS'
+          : 'NOT STARTED';
+      campaignStatusEl.className = `kpi-value ${summary.campaignCompleted ? 'cyan' : ''}`.trim();
+    }
     if (bestPerfEl) {
       bestPerfEl.textContent = summary.bestPerformance > 0 ? `${summary.bestPerformance}%` : '—';
     }
@@ -139,8 +146,9 @@ export class MenuController {
       info.append(title, meta);
 
       const badge = document.createElement('span');
-      badge.className = `level-badge ${unlocked ? 'unlocked' : 'locked'}`;
-      badge.textContent = unlocked ? 'OPEN' : 'LOCKED';
+      const statusClass = record.completed ? 'completed' : unlocked ? 'unlocked' : 'locked';
+      badge.className = `level-badge ${statusClass}`;
+      badge.textContent = record.completed ? 'CLEARED' : unlocked ? 'OPEN' : 'LOCKED';
 
       row.append(info, badge);
 
@@ -166,10 +174,16 @@ export class MenuController {
     for (const lvl of CAMPAIGN_LEVELS) {
       const unlocked = this.saveManager.isLevelUnlocked(lvl.id);
       const record = this.saveManager.getLevelRecord(lvl.id);
+      const isCompleted = Boolean(record.completed);
 
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = `level-card ${unlocked ? 'unlocked' : 'locked'}`;
+      const cardClasses = isCompleted
+        ? 'level-card unlocked completed'
+        : unlocked
+          ? 'level-card unlocked'
+          : 'level-card locked';
+      card.className = cardClasses;
       card.setAttribute('data-level-id', String(lvl.id));
       card.setAttribute('aria-disabled', String(!unlocked));
 
@@ -181,8 +195,8 @@ export class MenuController {
       numSpan.textContent = lvl.code;
 
       const statusBadge = document.createElement('span');
-      statusBadge.className = `level-badge ${unlocked ? 'unlocked' : 'locked'}`;
-      statusBadge.textContent = unlocked ? 'UNLOCKED' : 'LOCKED';
+      statusBadge.className = `level-badge ${isCompleted ? 'completed' : unlocked ? 'unlocked' : 'locked'}`;
+      statusBadge.textContent = isCompleted ? 'COMPLETED' : unlocked ? 'UNLOCKED' : 'LOCKED';
 
       top.append(numSpan, statusBadge);
 

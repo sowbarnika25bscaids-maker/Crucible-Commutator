@@ -396,10 +396,20 @@
   border-color: var(--border-copper);
 }
 
+.level-card.completed {
+  border-color: rgba(46, 229, 157, 0.55);
+  box-shadow: inset 0 2px 0 rgba(46, 229, 157, 0.4);
+}
+
 .level-card.unlocked:hover {
   transform: translateY(-2px);
   border-color: var(--molten-orange);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 107, 26, 0.22);
+}
+
+.level-card.completed:hover {
+  border-color: var(--success-green);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(46, 229, 157, 0.2);
 }
 
 .level-card.locked {
@@ -445,6 +455,12 @@
   background: rgba(56, 232, 255, 0.14);
   border: 1px solid rgba(56, 232, 255, 0.45);
   color: var(--cyan-arc);
+}
+
+.level-badge.completed {
+  background: rgba(46, 229, 157, 0.16);
+  border: 1px solid rgba(46, 229, 157, 0.55);
+  color: var(--success-green);
 }
 
 .level-badge.locked {
@@ -626,17 +642,31 @@ input[type="range"] {
 }
 
 /* ---------------- STATISTICS ---------------- */
+.stats-section-block {
+  margin-bottom: var(--space-5);
+}
+
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: var(--space-5);
+}
+
+.stats-campaign-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .stats-hall-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.hall-stat-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .hall-stat-row {
@@ -754,7 +784,8 @@ input[type="range"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .stats-grid {
+  .stats-grid,
+  .stats-campaign-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
