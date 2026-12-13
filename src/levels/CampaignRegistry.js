@@ -54,9 +54,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 8,
     code: 'HALL 08',
-    name: 'Arc Furnace Nine',
-    difficulty: 'Severe+',
-    summary: 'Four-switch mirror cascade with staggered commutator dead zones.'
+    name: 'The Advanced Furnace Gauntlet',
+    difficulty: 'Advanced',
+    summary: 'High-speed counter-rotating commutator with narrow conductive windows and a NE-facing gauntlet.'
   },
   {
     id: 9,
