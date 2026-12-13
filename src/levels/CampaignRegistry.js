@@ -33,9 +33,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 5,
     code: 'HALL 05',
-    name: 'Reversing Hearth',
+    name: "The Crucible's Edge",
     difficulty: 'Hard',
-    summary: 'Periodic rotor torque reversals with multi-mirror switch linkage.'
+    summary: 'Clear eight slag targets across four mirror corridors before the furnace edge closes.'
   },
   {
     id: 6,

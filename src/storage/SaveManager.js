@@ -2,7 +2,7 @@ import { CAMPAIGN_LEVELS } from '../levels/CampaignRegistry.js';
 
 const STORAGE_KEY = 'molten_slag_commutator_save_v1';
 const SAVE_VERSION = 1;
-const MAX_PLAYABLE_LEVEL_ID = 4;
+const MAX_PLAYABLE_LEVEL_ID = 5;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   masterVolume: 80,
@@ -183,7 +183,7 @@ export class SaveManager {
 
   unlockNextLevel(completedLevelId) {
     const numericId = Number(completedLevelId);
-    if (numericId !== 1 && numericId !== 2 && numericId !== 3) return false;
+    if (numericId !== 1 && numericId !== 2 && numericId !== 3 && numericId !== 4) return false;
     return this.unlockLevel(numericId + 1);
   }
 
