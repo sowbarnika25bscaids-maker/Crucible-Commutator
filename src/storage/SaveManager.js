@@ -2,7 +2,7 @@ import { CAMPAIGN_LEVELS } from '../levels/CampaignRegistry.js';
 
 const STORAGE_KEY = 'molten_slag_commutator_save_v1';
 const SAVE_VERSION = 1;
-const MAX_PLAYABLE_LEVEL_ID = 9;
+const MAX_PLAYABLE_LEVEL_ID = 10;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   masterVolume: 80,
@@ -32,6 +32,7 @@ export function createDefaultSaveData() {
   return {
     version: SAVE_VERSION,
     unlockedLevel: 1,
+    campaignCompleted: false,
     settings: { ...DEFAULT_SETTINGS },
     stats: {
       totalRuns: 0,
@@ -98,6 +99,7 @@ export class SaveManager {
     return {
       version: SAVE_VERSION,
       unlockedLevel: unlocked,
+      campaignCompleted: Boolean(parsed.campaignCompleted) || Boolean(mergedLevels[MAX_PLAYABLE_LEVEL_ID]?.completed),
       settings: {
         masterVolume: this._clampPct(parsed.settings?.masterVolume, DEFAULT_SETTINGS.masterVolume),
         sfxVolume: this._clampPct(parsed.settings?.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
@@ -189,6 +191,32 @@ export class SaveManager {
     return this.unlockLevel(numericId + 1);
   }
 
+  /**
+   * Mark a playable level as completed and flag campaign completion on Hall 10 clear.
+   * Never clears existing campaign completion or unlock state.
+   * @param {number|string} levelId
+   * @returns {boolean} True when the campaign is marked completed
+   */
+  markLevelCompleted(levelId) {
+    const numericId = Number(levelId);
+    if (!Number.isInteger(numericId) || numericId < 1 || numericId > MAX_PLAYABLE_LEVEL_ID) {
+      return Boolean(this.data.campaignCompleted);
+    }
+
+    if (this.data.levels[numericId]) {
+      this.data.levels[numericId].completed = true;
+    }
+    if (numericId === MAX_PLAYABLE_LEVEL_ID) {
+      this.data.campaignCompleted = true;
+    }
+    this._persist();
+    return Boolean(this.data.campaignCompleted);
+  }
+
+  isCampaignCompleted() {
+    return Boolean(this.data.campaignCompleted);
+  }
+
   getLevelRecord(levelId) {
     return this.data.levels[levelId] ?? createDefaultLevelRecord();
   }
@@ -225,6 +253,7 @@ export class SaveManager {
     this.data.stats = fresh.stats;
     this.data.levels = fresh.levels;
     this.data.unlockedLevel = 1;
+    this.data.campaignCompleted = false;
     this._persist();
   }
 }

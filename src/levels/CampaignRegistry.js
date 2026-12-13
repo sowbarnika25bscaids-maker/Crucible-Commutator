@@ -68,9 +68,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 10,
     code: 'HALL 10',
-    name: 'Core Crucible Omega',
+    name: 'The Final Foundry',
     difficulty: 'Master',
-    summary: 'Full smelting hall stress test: dual variable rotors, 6 mirrors, intense slag.'
+    summary: 'Master-speed counter-rotating crucible with ten slag crusts across all four cardinal mirror axes.'
   }
 ]);
 

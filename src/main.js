@@ -428,13 +428,16 @@ class MoltenSlagApp {
     if (this.stateMachine.current !== AppStates.PLAYING || !this.objectiveSystem?.isComplete()) {
       return;
     }
-    if (this.session.levelId >= 1 && this.session.levelId <= 8) {
+    if (this.session.levelId >= 1 && this.session.levelId <= 9) {
       this.saveManager.unlockNextLevel(this.session.levelId);
     }
+    const campaignCompleted = this.saveManager.markLevelCompleted(this.session.levelId);
+    this.eventBus.emit('save:updated');
     this.uiManager.setWinSummary({
       levelId: this.session.levelId,
       elapsedSec: this.levelTimer ? this.levelTimer.elapsedSec : 0,
-      progress: this.objectiveSystem.getProgress()
+      progress: this.objectiveSystem.getProgress(),
+      campaignCompleted: this.session.levelId === 10 || campaignCompleted
     });
     this.stateMachine.transition(AppStates.WIN, { pushHistory: false });
   }

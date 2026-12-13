@@ -64,8 +64,10 @@ export class UIManager {
     this.hudControlHints = document.getElementById('hud-control-hints');
     this.hudPointerCoords = document.getElementById('hud-pointer-coords');
     this.pauseLevelSubtitle = document.getElementById('pause-level-subtitle');
+    this.winTag = document.getElementById('win-tag');
     this.winTitle = document.getElementById('win-title');
     this.winLevelSubtitle = document.getElementById('win-level-subtitle');
+    this.winMessage = document.getElementById('win-message');
     this.winCompletionTime = document.getElementById('win-completion-time');
     this.winObjectivesSummary = document.getElementById('win-objectives-summary');
     this.loseLevelSubtitle = document.getElementById('lose-level-subtitle');
@@ -463,13 +465,22 @@ export class UIManager {
   }
 
   /** Populate WIN summary modal before transitioning into WIN state. */
-  setWinSummary({ levelId, elapsedSec, progress }) {
+  setWinSummary({ levelId, elapsedSec, progress, campaignCompleted = false }) {
     const meta = getLevelMeta(levelId);
+    const isFinalCampaign = Number(levelId) === 10 && campaignCompleted;
+    if (this.winTag) {
+      this.winTag.textContent = isFinalCampaign ? 'ALL 10 FOUNDRY HALLS CLEARED' : 'FOUNDRY HALL CLEARED';
+    }
     if (this.winTitle) {
-      this.winTitle.textContent = `LEVEL ${meta.id} COMPLETE`;
+      this.winTitle.textContent = isFinalCampaign ? 'CAMPAIGN COMPLETE' : `LEVEL ${meta.id} COMPLETE`;
     }
     if (this.winLevelSubtitle) {
       this.winLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
+    }
+    if (this.winMessage) {
+      this.winMessage.textContent = isFinalCampaign
+        ? 'Final foundry stabilized and all 10 campaign halls cleared.'
+        : 'Direct current stabilized and crusted slag cleared.';
     }
     if (this.winCompletionTime) {
       this.winCompletionTime.textContent = this._formatTimer(elapsedSec);

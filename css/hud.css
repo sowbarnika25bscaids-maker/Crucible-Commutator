@@ -267,6 +267,14 @@
   gap: 6px;
 }
 
+@media (min-width: 641px) and (max-height: 780px) {
+  .objective-list {
+    max-height: 270px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+}
+
 .objective-item {
   display: flex;
   align-items: center;
