@@ -1,7 +1,9 @@
 # Molten-Slag Commutator — Final Release Report
 
-**Release Candidate:** 10-Hall Campaign Release Candidate (`Phase 30`)  
-**Workspace:** `D:\Crucible-Commutator`  
+**Release Status:** **READY FOR RELEASE (`Phase 35 Verified`)**
+
+**Workspace:** `D:\Crucible-Commutator`
+
 **Target Platform:** Modern Desktop and Mobile Web Browsers (Chrome / Edge / Firefox via HTTP)
 
 ---
@@ -93,20 +95,35 @@ Open `http://127.0.0.1:8080` in Chrome, Edge, or Firefox.
 
 ---
 
-## 8. Phase 30–32 Verification Summary
+## 8. Phase 35 Final Verification Summary
 
-- **Syntax & Static Integrity:** `node --check` passed on all source and test `.js`/`.mjs` files (`src/` and `tests/`); static ES import scan verified zero broken imports; `git diff --check` passed cleanly.
-- **Deterministic Node Regression Suites (`1/60s` fixed timestep + mocks):** [campaign_regression.mjs](file:///d:/Crucible-Commutator/tests/campaign_regression.mjs), [feedback_regression.mjs](file:///d:/Crucible-Commutator/tests/feedback_regression.mjs), [scoring_regression.mjs](file:///d:/Crucible-Commutator/tests/scoring_regression.mjs), and [calibration_regression.mjs](file:///d:/Crucible-Commutator/tests/calibration_regression.mjs) verify all 10 levels, audio/shake systems, calibrated 5-tier star curves, anti-exploit invariants, lifetime statistics, v1→v2 save migration, malformed save recovery, and Level 11 rejection.
-- **Live Browser Verification (Headless Chrome):**
-  - Full genuine 10-hall real-time Chrome campaign walkthrough (`00:12.5` Hall 1 through `01:28.5` Hall 10) plus natural `120s` Level 1 `TIME EXPIRED` (`LOSE`) & `RETRY LEVEL` verification.
-  - Full 10-level × 3-viewport layout matrix (`1280×720`, `1440×900`, `390×844` emulation) confirmed zero horizontal overflow, zero top-HUD overlap across all 10 halls (`clusterRight: 653–670px` clear of top targets), above-the-fold `Settings` controls at `1280×720`, and non-overlapping HUD/canvas regions.
-  - Confirmed live Web Audio unlock, single ambient loop gating, volume persistence/`Restore Defaults`, and bounded Screen Shake decay (`0, 0` when inactive or disabled) with zero console errors, zero uncaught page exceptions, and zero failed network requests.
+### 8.1 Full Real-Time Campaign Verification (Chrome, Fresh Profile — `task-1337`)
+Played continuously from a genuinely cleared `localStorage` save (`0 / 10`, `0 / 30` stars) in an isolated Chrome profile using only real UI clicks, canvas brush/`SW-1` clicks, `Space` / `KeyP` / `#hud-btn-restart`, and `WIN` **Next Level** buttons:
+- **Locked Gate Check:** Clicking locked Hall 2 before Hall 1 cleared showed `"HALL 02 (Copper Pour No. 2) is locked. Complete Hall 01 to unlock."` and remained on Level Select.
+- **Sequential Unlocks & Genuine Completion (`1280×720`):** Completed all 10 halls (`00:12.5` Hall 1 `2,839` → `00:11.4` Hall 2 `3,539` → `00:23.4` Hall 3 `4,160` → `00:29.1` Hall 4 `5,109` → `00:44.9` Hall 5 `5,006` → `00:46.5` Hall 6 `5,095` → `01:00.7` Hall 7 `4,675` → `01:09.7` Hall 8 `4,511` → `01:17.4` Hall 9 `4,355` → `01:27.5` Hall 10 `4,680`). Each hall unlocked only `id + 1` upon win; `Next Level (HALL 0X)` transitioned cleanly across Halls `1–9` with fresh timers, reset scores, reset mirror angles, active rotor, non-duplicated `ambientLoopCount === 1`, and `shakeActive === false`; Hall 10 displayed `CAMPAIGN COMPLETE` (`ALL 10 FOUNDRY HALLS CLEARED`), hid `#win-btn-next`, and exposed no Hall 11 (`10` cards total).
+- **Mid-Run Restart & Pause Checks:** Verified Pause (`KeyP`) freezes timer, score, and ambient audio across every hall, and `#hud-btn-restart` cleanly resets timer and score on Hall 1 and Hall 10.
+- **Persistence & Lower Replay Preservation:** Reloaded browser (`Page.reload`) after Hall 10 completion and verified `10 / 10 (100%)`, `30 / 30` stars, `43,969` lifetime/campaign score, `12` shifts run (`10` wins including restarts), `0` failed runs, and `CAMPAIGN COMPLETE`. Replaying Hall 1 slower in real time earned `2,442` (`★★☆ 2/3`) while preserving best `2,839` (`★★★ 3/3`) and incrementing `totalWins` to `11`.
+
+### 8.2 Failed Run, Save Migration & Responsive Verification (`task-1346`)
+- **Real-Time Failure (`120s` Countdown on Fresh Profile):** Lifting Brush 1 (`Digit1`) on Hall 1 caused natural expiration at `02:00.0` → `TIME EXPIRED`, awarding `0` score, leaving `totalWins: 0`, `totalFailedRuns: 1`, and keeping Hall 2 locked. Clicking `Retry Level` cleanly restored `PLAYING` (`01:59.9`).
+- **Save Migration & Corrupt Recovery:** Verified legacy `v1` saves (`totalBlackouts`, per-hall records) migrate cleanly to `version: 2` in Chrome and Node without losing progress, and malformed JSON recovers safely to a fresh `unlockedLevel: 1` state.
+- **Responsive Viewports (`1280×720`, `1440×900`, `390×844` Emulation):** Confirmed `noOverflowX: true` across all 7 menu screens (`MENU`..`CREDITS`) and zero top-HUD slag overlaps across all 10 halls (`overlaps: []`) with zero console errors, zero page exceptions, and zero failed requests.
+
+### 8.3 Automated Technical & Deterministic Regression Suites
+- `node tests/campaign_regression.mjs`: **PASS** (`zeroInputWon === false` across Halls `1–10`, all 10 routes finish before timers, `loadLevel(11)` rejects).
+- `node tests/feedback_regression.mjs`: **PASS** (Web Audio fallback, gain muting, `ambientLoopCount === 1` invariant, `slagHeating` cooldown, Screen Shake bounds/disable/decay/reset).
+- `node tests/scoring_regression.mjs`: **PASS** (scoring components, `MAX_LEVEL_SCORE`, duplicate-win guard, failed-run 0-score, v1→v2 migration, corrupt recovery, 10-star vs 30-star separation).
+- `node tests/calibration_regression.mjs`: **PASS** (verified `1★`/`2★`/`3★` spread across `Min`, `Slow`, `Avg`, `Eff`, `Excel` tiers and verified stalling/control-spam anti-exploit invariants on all 10 halls).
+- Static syntax (`node --check`), ES import scan, and `git diff --check`: **PASS** across all `46` `.js`/`.mjs` files (`brokenImports: []`).
+
+### 8.4 Release Decision
+**READY** — Verified end-to-end across all 10 playable halls from a fresh save in real-time Chrome gameplay plus deterministic simulation, persistence/migration checks, audio/shake telemetry, responsive layout matrices, and technical integrity suites with zero release-blocking defects.
 
 ---
 
-## 9. Known Limitations & Incomplete / Future-Scope Features
+## 9. Known Limitations & Unverified Areas
 
-The following items visible in UI views or broader roadmap specs remain outside the current implementation scope:
+The following items remain outside current release scope or unverified on physical hardware:
 
-1. **Achievements, Multi-Rotor/Multi-Mirror & Blackout Failure:** Achievements/rewards, custom keybind remapping UI, online accounts/leaderboards, multi-rotor/multi-mirror configurations, and zero-stability blackout loss mechanics remain outside current scope.
-2. **Physical Mobile Hardware:** Mobile checks used Chrome DevTools `390×844` viewport emulation rather than physical handheld devices.
+1. **Future Features Outside Scope:** Achievements/rewards, custom keybind remapping UI, online accounts/leaderboards, multi-rotor/multi-mirror configurations, and zero-stability blackout loss mechanics.
+2. **Headless Browser & Emulation Limits:** Web Audio output was verified via `AudioContext` graph/gain/trigger telemetry in headless Chrome rather than physical speaker listening; `390×844` mobile layout checks used Chrome DevTools emulation rather than physical handheld touchscreen hardware.
