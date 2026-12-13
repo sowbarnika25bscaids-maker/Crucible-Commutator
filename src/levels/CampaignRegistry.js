@@ -1,6 +1,5 @@
 /**
  * Declarative metadata registry for all 10 Foundry Hall campaign levels.
- * Gameplay simulation geometry and wave rules will extend these IDs in later phases.
  */
 export const CAMPAIGN_LEVELS = Object.freeze([
   {
@@ -27,9 +26,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 4,
     code: 'HALL 04',
-    name: 'Twin-Spoke Foundry',
-    difficulty: 'Elevated+',
-    summary: 'Wide insulated dead gaps requiring timed brush disengagement.'
+    name: 'The Furnace Junction',
+    difficulty: 'Advanced',
+    summary: 'Route the beam through three corridors and clear seven slag targets while maintaining valid DC.'
   },
   {
     id: 5,
