@@ -40,9 +40,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 6,
     code: 'HALL 06',
-    name: 'Bessemer Bridge',
-    difficulty: 'Hard+',
-    summary: 'Parallel dual-rotor DC bus and thermal-beam crust clearance.'
+    name: 'The Relentless Foundry',
+    difficulty: 'Hard',
+    summary: 'Counter-rotating ring with nine slag targets across four mirror corridors.'
   },
   {
     id: 7,

@@ -460,6 +460,109 @@
   }
 }
 
+@media (max-width: 640px) {
+  .hud-layer {
+    padding: 8px 10px;
+  }
+
+  .hud-top-bar {
+    gap: 6px;
+  }
+
+  .hud-panel {
+    padding: 5px 8px;
+  }
+
+  .hud-label {
+    font-size: 0.56rem;
+    letter-spacing: 0.08em;
+  }
+
+  .hud-value {
+    font-size: 0.86rem;
+  }
+
+  .hud-level-badge {
+    flex: 1 1 100%;
+  }
+
+  .hud-telemetry-cluster {
+    flex: 1 1 100%;
+    gap: 6px;
+  }
+
+  .hud-telemetry-cluster .hud-metric {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hud-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .hud-actions .btn-sm {
+    padding: 5px 9px;
+    font-size: 0.72rem;
+  }
+
+  .hud-left-stack {
+    position: absolute;
+    top: calc(152px + min(100vh, 56.25vw) + 10px);
+    left: 10px;
+    right: 10px;
+    bottom: 66px;
+    width: auto;
+    display: grid;
+    grid-template-columns: 0.9fr 1.1fr;
+    align-items: start;
+    gap: 8px;
+  }
+
+  .hud-circuit-panel,
+  .hud-objective-panel {
+    padding: 8px 10px;
+    gap: 6px;
+    max-height: 100%;
+  }
+
+  .hud-objective-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .objective-list {
+    gap: 4px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+
+  .objective-item {
+    padding: 4px 6px;
+    font-size: 0.62rem;
+  }
+
+  .hud-bottom-strip {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 8px;
+    gap: 5px;
+  }
+
+  .hint-chip {
+    padding: 3px 7px;
+    font-size: 0.66rem;
+  }
+
+  .tutorial-panel {
+    top: calc(152px + min(100vh, 56.25vw) + 10px);
+    width: calc(100vw - 20px);
+  }
+}
+
 /* Pause Modal Overlay */
 .modal-overlay {
   position: absolute;
