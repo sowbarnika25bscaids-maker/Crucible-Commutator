@@ -2,7 +2,7 @@ import { CAMPAIGN_LEVELS } from '../levels/CampaignRegistry.js';
 
 const STORAGE_KEY = 'molten_slag_commutator_save_v1';
 const SAVE_VERSION = 1;
-const MAX_PLAYABLE_LEVEL_ID = 6;
+const MAX_PLAYABLE_LEVEL_ID = 7;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   masterVolume: 80,

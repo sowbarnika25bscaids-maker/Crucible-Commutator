@@ -47,9 +47,9 @@ export const CAMPAIGN_LEVELS = Object.freeze([
   {
     id: 7,
     code: 'HALL 07',
-    name: 'Thermal Cascade',
-    difficulty: 'Severe',
-    summary: 'Counter-rotating shafts under rapid cooling slag waves.'
+    name: 'The Final Refinery',
+    difficulty: 'Advanced',
+    summary: 'Narrow commutator arcs paired with a bottom-right NW mirror relay across nine refinery crusts.'
   },
   {
     id: 8,
