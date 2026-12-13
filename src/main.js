@@ -216,7 +216,7 @@ class MoltenSlagApp {
   }
 
   launchLevel(levelId) {
-    this._tutorialMode = 'tutorial';
+    this._tutorialMode = Number(levelId) === 1 ? 'tutorial' : 'skipped';
     let levelConfig;
     try {
       levelConfig = this.levelLoader.loadLevel(levelId);
@@ -427,6 +427,9 @@ class MoltenSlagApp {
   _handleLevelWin() {
     if (this.stateMachine.current !== AppStates.PLAYING || !this.objectiveSystem?.isComplete()) {
       return;
+    }
+    if (this.session.levelId === 1) {
+      this.saveManager.unlockNextLevel(1);
     }
     this.uiManager.setWinSummary({
       levelId: this.session.levelId,

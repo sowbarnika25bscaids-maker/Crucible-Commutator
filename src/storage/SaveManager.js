@@ -166,6 +166,22 @@ export class SaveManager {
     return Number(levelId) <= this.data.unlockedLevel;
   }
 
+  unlockLevel(levelId) {
+    const numericId = Number(levelId);
+    if (!Number.isInteger(numericId) || numericId < 1) return false;
+    const nextUnlocked = Math.min(CAMPAIGN_LEVELS.length, numericId);
+    if (nextUnlocked <= this.data.unlockedLevel) return false;
+    this.data.unlockedLevel = nextUnlocked;
+    this._persist();
+    return true;
+  }
+
+  unlockNextLevel(completedLevelId) {
+    const numericId = Number(completedLevelId);
+    if (!Number.isInteger(numericId) || numericId < 1) return false;
+    return this.unlockLevel(numericId + 1);
+  }
+
   getLevelRecord(levelId) {
     return this.data.levels[levelId] ?? createDefaultLevelRecord();
   }

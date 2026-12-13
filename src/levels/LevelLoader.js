@@ -1,8 +1,10 @@
 import { assertValidLevelConfig } from './LevelSchema.js';
 import { LEVEL_01_CONFIG } from './data/level01.js';
+import { LEVEL_02_CONFIG } from './data/level02.js';
 
 const DEFAULT_LEVEL_DATA = Object.freeze({
-  1: LEVEL_01_CONFIG
+  1: LEVEL_01_CONFIG,
+  2: LEVEL_02_CONFIG
 });
 
 /**
