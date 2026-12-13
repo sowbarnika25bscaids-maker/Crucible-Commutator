@@ -178,7 +178,7 @@ export class SaveManager {
 
   unlockNextLevel(completedLevelId) {
     const numericId = Number(completedLevelId);
-    if (!Number.isInteger(numericId) || numericId < 1) return false;
+    if (numericId !== 1) return false;
     return this.unlockLevel(numericId + 1);
   }
 
