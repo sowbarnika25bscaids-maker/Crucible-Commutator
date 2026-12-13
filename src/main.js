@@ -14,6 +14,7 @@ import { LevelTimer, DEFAULT_LEVEL_TIME_LIMIT_SEC } from './gameplay/LevelTimer.
 import { CollisionSystem } from './gameplay/CollisionSystem.js';
 import { SaveManager } from './storage/SaveManager.js';
 import { getLevelMeta } from './levels/CampaignRegistry.js';
+import { LevelLoader } from './levels/LevelLoader.js';
 import { UIManager } from './ui/UIManager.js';
 import { MenuController } from './ui/MenuController.js';
 import { SettingsController } from './ui/SettingsController.js';
@@ -32,6 +33,7 @@ class MoltenSlagApp {
 
     this.eventBus = new EventBus();
     this.saveManager = new SaveManager();
+    this.levelLoader = new LevelLoader();
     this.stateMachine = new StateMachine(this.eventBus, AppStates.MENU);
     this.input = new InputManager(this.canvas, this.eventBus, LOGICAL_WIDTH, LOGICAL_HEIGHT);
     this.renderer = new CanvasRenderer(this.canvas);
@@ -40,6 +42,7 @@ class MoltenSlagApp {
       levelId: 1,
       score: 0
     };
+    this.activeLevelConfig = null;
     this.activeRotor = null;
     this.brushSystem = null;
     this.mirrorSystem = null;
@@ -100,8 +103,9 @@ class MoltenSlagApp {
       }
 
       if (nextState === AppStates.PAUSED) {
+        const fallbackDuration = this.activeLevelConfig?.timeLimitSec ?? DEFAULT_LEVEL_TIME_LIMIT_SEC;
         this.uiManager.updateHud({
-          remainingSec: this.levelTimer ? this.levelTimer.remainingSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
+          remainingSec: this.levelTimer ? this.levelTimer.remainingSec : fallbackDuration,
           isLowTime: this.levelTimer ? this.levelTimer.isLowTime() : false,
           score: this.session.score,
           pointer: this.input.pointer
@@ -134,23 +138,12 @@ class MoltenSlagApp {
 
       if (state !== AppStates.PLAYING) return;
 
-      if (code === 'Digit1' && this.brushSystem?.getBrushState('brush-1')?.active) {
+      if (code === 'Digit1' && this._toggleBrushByIndex(0)) {
         consume();
-        this.brushSystem.toggleBrush('brush-1');
-        this.brushSystem.update(this.activeRotor, 0);
-        this._syncCircuitInstant();
-      } else if (code === 'Digit2' && this.brushSystem?.getBrushState('brush-2')?.active) {
+      } else if (code === 'Digit2' && this._toggleBrushByIndex(1)) {
         consume();
-        this.brushSystem.toggleBrush('brush-2');
-        this.brushSystem.update(this.activeRotor, 0);
-        this._syncCircuitInstant();
-      } else if (
-        code === 'Space' &&
-        this.mirrorSystem?.getAllSwitches().some((sw) => sw.id === 'switch-1' && sw.active)
-      ) {
+      } else if (code === 'Space' && this._togglePrimarySwitch()) {
         consume();
-        this.mirrorSystem.toggleSwitch('switch-1');
-        this._syncBeamInstant();
       }
     });
 
@@ -191,33 +184,47 @@ class MoltenSlagApp {
     });
   }
 
-  launchLevel(levelId) {
-    if (!this.saveManager.isLevelUnlocked(levelId)) return;
+  _toggleBrushByIndex(index) {
+    const brushes = this.brushSystem?.getAllBrushes() ?? [];
+    const brush = brushes[index];
+    if (!brush || !brush.active) return false;
+    this.brushSystem.toggleBrush(brush.id);
+    this.brushSystem.update(this.activeRotor, 0);
+    this._syncCircuitInstant();
+    return true;
+  }
 
-    this.renderer.resetGameplayEffects();
-    this.session.levelId = Number(levelId);
-    this.session.score = 0;
-    this.activeRotor = CommutatorRotor.createLevel1Default(LOGICAL_WIDTH * 0.5, 374);
-    this.brushSystem = BrushSystem.createLevel1Default(this.activeRotor);
-    this.mirrorSystem = MirrorSystem.createLevel1Default();
-    this.circuitSimulator = new CircuitSimulator({ eventBus: this.eventBus });
-    this.circuitSimulator.update(this.brushSystem, 0);
-    this.beamSystem = BeamSystem.createLevel1Default();
-    this.beamSystem.update(this.mirrorSystem, this.circuitSimulator.getCircuitState());
-    this.slagSystem = SlagSystem.createLevel1Default();
-    this.objectiveSystem = ObjectiveSystem.createLevel1Default(this.eventBus);
-    this.levelTimer = new LevelTimer({
-      durationSec: DEFAULT_LEVEL_TIME_LIMIT_SEC,
-      eventBus: this.eventBus
-    });
-    this.collisionSystem = new CollisionSystem();
-    this._hoveredBrushId = null;
-    this._hoveredSwitchId = null;
-    this._lastSwitchClickMs = 0;
-    this.canvas.style.cursor = 'default';
+  _togglePrimarySwitch() {
+    const sw = this.mirrorSystem?.getAllSwitches().find((item) => item.active);
+    if (!sw) return false;
+    this.mirrorSystem.toggleSwitch(sw.id);
+    this._syncBeamInstant();
+    return true;
+  }
+
+  launchLevel(levelId) {
+    let levelConfig;
+    try {
+      levelConfig = this.levelLoader.loadLevel(levelId);
+    } catch (error) {
+      console.error(`[MoltenSlagApp] Failed to load level "${levelId}":`, error);
+      this.eventBus.emit('level:load-error', { levelId, error });
+      return false;
+    }
+
+    if (!this.saveManager.isLevelUnlocked(levelConfig.id)) return false;
+
+    try {
+      this._initializeLevelFromConfig(levelConfig);
+    } catch (error) {
+      console.error(`[MoltenSlagApp] Failed to initialize level "${levelId}":`, error);
+      this.eventBus.emit('level:init-error', { levelId, error });
+      this._clearGameplayLevel();
+      return false;
+    }
 
     this.stateMachine.clearHistory();
-    this.uiManager.setActiveLevel(this.session.levelId);
+    this.uiManager.setActiveLevel(this.session.levelId, levelConfig);
     this.uiManager.updateHud({
       remainingSec: this.levelTimer.remainingSec,
       isLowTime: this.levelTimer.isLowTime(),
@@ -230,6 +237,68 @@ class MoltenSlagApp {
       this.objectiveSystem.getProgress()
     );
     this.stateMachine.transition(AppStates.PLAYING, { pushHistory: false });
+    return true;
+  }
+
+  _initializeLevelFromConfig(levelConfig) {
+    this.renderer.resetGameplayEffects();
+    this.activeLevelConfig = levelConfig;
+    this.session.levelId = levelConfig.id;
+    this.session.score = 0;
+
+    this.activeRotor = new CommutatorRotor(levelConfig.rotor);
+    this.brushSystem = new BrushSystem(levelConfig.brushes);
+    this.brushSystem.update(this.activeRotor, 0);
+
+    this.mirrorSystem = new MirrorSystem({
+      mirrors: levelConfig.mirrors,
+      switches: levelConfig.switches,
+      animationDuration: levelConfig.mirrorAnimationDuration
+    });
+
+    this.circuitSimulator = new CircuitSimulator({
+      eventBus: this.eventBus,
+      ...levelConfig.circuit
+    });
+    this.circuitSimulator.update(this.brushSystem, 0);
+
+    this.beamSystem = new BeamSystem(levelConfig.beam);
+    this.beamSystem.update(this.mirrorSystem, this.circuitSimulator.getCircuitState());
+
+    this.slagSystem = new SlagSystem(levelConfig.slag);
+    this.objectiveSystem = new ObjectiveSystem({
+      objectives: levelConfig.objectives,
+      eventBus: this.eventBus
+    });
+    this.levelTimer = new LevelTimer({
+      durationSec: levelConfig.timeLimitSec,
+      lowTimeThresholdSec: levelConfig.lowTimeThresholdSec,
+      eventBus: this.eventBus
+    });
+    this.collisionSystem = new CollisionSystem();
+
+    this._hoveredBrushId = null;
+    this._hoveredSwitchId = null;
+    this._lastSwitchClickMs = 0;
+    this.canvas.style.cursor = 'default';
+  }
+
+  _clearGameplayLevel() {
+    this.renderer.resetGameplayEffects();
+    this.activeLevelConfig = null;
+    this.activeRotor = null;
+    this.brushSystem = null;
+    this.mirrorSystem = null;
+    this.circuitSimulator = null;
+    this.beamSystem = null;
+    this.slagSystem = null;
+    this.objectiveSystem = null;
+    this.levelTimer = null;
+    this.collisionSystem = null;
+    this._hoveredBrushId = null;
+    this._hoveredSwitchId = null;
+    this._lastSwitchClickMs = 0;
+    this.canvas.style.cursor = 'default';
   }
 
   _syncCircuitInstant() {
@@ -257,25 +326,20 @@ class MoltenSlagApp {
   }
 
   restartLevel() {
-    this.session.score = 0;
-    this.activeRotor?.reset();
-    this.brushSystem?.reset();
-    this.brushSystem?.update(this.activeRotor, 0);
-    this.mirrorSystem?.reset();
-    this.circuitSimulator?.reset();
-    this.circuitSimulator?.update(this.brushSystem, 0);
-    this.beamSystem?.reset();
-    this.beamSystem?.update(
-      this.mirrorSystem,
-      this.circuitSimulator ? this.circuitSimulator.getCircuitState() : null
-    );
-    this.slagSystem?.reset();
-    this.objectiveSystem?.reset();
-    this.levelTimer?.reset(DEFAULT_LEVEL_TIME_LIMIT_SEC);
-    this.collisionSystem?.reset();
-    this.renderer.resetGameplayEffects();
+    if (!this.activeLevelConfig) return;
+    const levelId = this.activeLevelConfig.id;
+    let levelConfig;
+    try {
+      levelConfig = this.levelLoader.loadLevel(levelId);
+      this._initializeLevelFromConfig(levelConfig);
+    } catch (error) {
+      console.error(`[MoltenSlagApp] Failed to restart level "${levelId}":`, error);
+      this.eventBus.emit('level:restart-error', { levelId, error });
+      return;
+    }
+    const durationSec = levelConfig.timeLimitSec;
     this.uiManager.updateHud({
-      remainingSec: this.levelTimer ? this.levelTimer.remainingSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
+      remainingSec: this.levelTimer ? this.levelTimer.remainingSec : durationSec,
       isLowTime: this.levelTimer ? this.levelTimer.isLowTime() : false,
       score: 0,
       pointer: this.input.pointer
@@ -293,6 +357,7 @@ class MoltenSlagApp {
 
   exitLevel() {
     this.renderer.resetGameplayEffects();
+    this.activeLevelConfig = null;
     this.activeRotor = null;
     this.brushSystem = null;
     this.mirrorSystem = null;
@@ -334,9 +399,10 @@ class MoltenSlagApp {
     if (this.stateMachine.current !== AppStates.PLAYING || this.objectiveSystem?.isComplete()) {
       return;
     }
+    const fallbackDuration = this.activeLevelConfig?.timeLimitSec ?? DEFAULT_LEVEL_TIME_LIMIT_SEC;
     this.uiManager.setLoseSummary({
       levelId: this.session.levelId,
-      elapsedSec: this.levelTimer ? this.levelTimer.elapsedSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
+      elapsedSec: this.levelTimer ? this.levelTimer.elapsedSec : fallbackDuration,
       progress: this.objectiveSystem?.getProgress() ?? null
     });
     this.stateMachine.transition(AppStates.LOSE, { pushHistory: false });
@@ -380,8 +446,9 @@ class MoltenSlagApp {
           this.objectiveSystem.getProgress()
         );
         if (this.objectiveSystem.isComplete()) {
+          const fallbackDuration = this.activeLevelConfig?.timeLimitSec ?? DEFAULT_LEVEL_TIME_LIMIT_SEC;
           this.uiManager.updateHud({
-            remainingSec: this.levelTimer ? this.levelTimer.remainingSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
+            remainingSec: this.levelTimer ? this.levelTimer.remainingSec : fallbackDuration,
             isLowTime: this.levelTimer ? this.levelTimer.isLowTime() : false,
             score: this.session.score,
             pointer: this.input.pointer
@@ -393,8 +460,9 @@ class MoltenSlagApp {
       }
 
       const justExpired = this.levelTimer?.update(dt, this.stateMachine.current) ?? false;
+      const fallbackDuration = this.activeLevelConfig?.timeLimitSec ?? DEFAULT_LEVEL_TIME_LIMIT_SEC;
       this.uiManager.updateHud({
-        remainingSec: this.levelTimer ? this.levelTimer.remainingSec : DEFAULT_LEVEL_TIME_LIMIT_SEC,
+        remainingSec: this.levelTimer ? this.levelTimer.remainingSec : fallbackDuration,
         isLowTime: this.levelTimer ? this.levelTimer.isLowTime() : false,
         score: this.session.score,
         pointer: this.input.pointer
@@ -416,7 +484,7 @@ class MoltenSlagApp {
     this.renderer.render({
       isGameScreen,
       isPaused: isFrozen,
-      levelMeta: getLevelMeta(this.session.levelId),
+      levelMeta: this.activeLevelConfig ?? getLevelMeta(this.session.levelId),
       rotor: this.activeRotor,
       brushes: this.brushSystem ? this.brushSystem.getAllBrushes() : null,
       hoveredBrushId: this._hoveredBrushId,

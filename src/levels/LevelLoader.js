@@ -1,0 +1,103 @@
+import { assertValidLevelConfig } from './LevelSchema.js';
+import { LEVEL_01_CONFIG } from './data/level01.js';
+
+const DEFAULT_LEVEL_DATA = Object.freeze({
+  1: LEVEL_01_CONFIG
+});
+
+/**
+ * Error thrown when a requested level ID cannot be resolved by LevelLoader.
+ */
+export class LevelLoadError extends Error {
+  /**
+   * @param {number|string} levelId
+   * @param {string} message
+   * @param {string} [code='UNKNOWN_LEVEL_ID']
+   */
+  constructor(levelId, message, code = 'UNKNOWN_LEVEL_ID') {
+    super(message);
+    this.name = 'LevelLoadError';
+    this.levelId = levelId;
+    this.code = code;
+  }
+}
+
+/**
+ * Reusable level loader that resolves level configurations by numeric ID,
+ * validates them strictly against LevelSchema, and never silently falls back to Level 1.
+ */
+export class LevelLoader {
+  /**
+   * @param {Object} [options]
+   * @param {Map<number, Object> | Record<number, Object>} [options.registry=DEFAULT_LEVEL_DATA]
+   */
+  constructor({ registry = DEFAULT_LEVEL_DATA } = {}) {
+    this._registry = new Map();
+
+    if (registry instanceof Map) {
+      for (const [id, cfg] of registry.entries()) {
+        this._registry.set(Number(id), cfg);
+      }
+    } else if (registry && typeof registry === 'object') {
+      for (const [id, cfg] of Object.entries(registry)) {
+        this._registry.set(Number(id), cfg);
+      }
+    }
+  }
+
+  /**
+   * Return sorted list of registered playable level IDs.
+   * @returns {number[]}
+   */
+  getRegisteredLevelIds() {
+    return [...this._registry.keys()].sort((a, b) => a - b);
+  }
+
+  /**
+   * Check whether a playable configuration exists for the given level ID.
+   * @param {number|string} levelId
+   * @returns {boolean}
+   */
+  hasLevel(levelId) {
+    const id = Number(levelId);
+    return Number.isInteger(id) && id >= 1 && this._registry.has(id);
+  }
+
+  /**
+   * Resolve and schema-validate the configuration for the given level ID.
+   * Throws LevelLoadError on unknown IDs or LevelValidationError on malformed configs.
+   * @param {number|string} levelId
+   * @returns {Object} Fresh normalized level configuration object
+   */
+  loadLevel(levelId) {
+    const numericId = Number(levelId);
+    if (!Number.isInteger(numericId) || numericId < 1) {
+      throw new LevelLoadError(
+        levelId,
+        `Invalid level ID "${levelId}": level ID must be a positive integer.`,
+        'INVALID_LEVEL_ID'
+      );
+    }
+
+    if (!this._registry.has(numericId)) {
+      throw new LevelLoadError(
+        numericId,
+        `Level configuration for Level ${numericId} is not registered or not yet implemented.`,
+        'UNKNOWN_LEVEL_ID'
+      );
+    }
+
+    const rawConfig = this._registry.get(numericId);
+    const validated = assertValidLevelConfig(rawConfig);
+
+    if (validated.id !== numericId) {
+      throw new LevelLoadError(
+        numericId,
+        `Registered config ID (${validated.id}) does not match requested Level ${numericId}.`,
+        'ID_MISMATCH'
+      );
+    }
+
+    return validated;
+  }
+}

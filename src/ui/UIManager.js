@@ -189,8 +189,8 @@ export class UIManager {
   }
 
   /** Update HUD level label when entering or restarting a hall. */
-  setActiveLevel(levelId) {
-    const meta = getLevelMeta(levelId);
+  setActiveLevel(levelId, levelMeta = null) {
+    const meta = levelMeta ?? getLevelMeta(levelId);
     if (this.hudLevelName) {
       this.hudLevelName.textContent = `${meta.code} // ${meta.name.toUpperCase()}`;
     }
