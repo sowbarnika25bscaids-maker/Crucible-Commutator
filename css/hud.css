@@ -78,6 +78,37 @@
   gap: 8px;
 }
 
+@media (min-width: 641px) {
+  .hud-top-bar {
+    justify-content: flex-start;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-top-bar .hud-panel {
+    padding: 6px 11px;
+  }
+
+  .hud-top-bar .hud-level-badge {
+    max-width: 268px;
+  }
+
+  .hud-top-bar .hud-level-badge .hud-value {
+    font-size: 0.9rem;
+    line-height: 1.15;
+  }
+
+  .hud-top-bar .hud-telemetry-cluster {
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .hud-top-bar .hud-actions {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+}
+
 .hud-bottom-strip {
   display: flex;
   align-items: center;

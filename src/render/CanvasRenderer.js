@@ -29,11 +29,19 @@ export class CanvasRenderer {
     this._backingWidth = LOGICAL_WIDTH;
     this._backingHeight = LOGICAL_HEIGHT;
     this._reducedParticles = false;
+    this._screenShakeEnabled = true;
     this._stageAnimSec = 0;
     this._gameplayEffectsActive = false;
     this._previousCircuitState = null;
     this._circuitTransitionKind = 0;
     this._circuitTransitionAt = 0;
+
+    this._shakeAmplitude = 0;
+    this._shakeDuration = 0;
+    this._shakeRemaining = 0;
+    this._shakePhase = 0;
+    this._shakeX = 0;
+    this._shakeY = 0;
 
     this._embers = this._createEmbers(48);
 
@@ -44,6 +52,70 @@ export class CanvasRenderer {
 
   setReducedParticles(enabled) {
     this._reducedParticles = Boolean(enabled);
+  }
+
+  setScreenShake(enabled) {
+    this._screenShakeEnabled = Boolean(enabled);
+    if (!this._screenShakeEnabled) {
+      this.resetScreenShake();
+    }
+  }
+
+  /**
+   * Trigger a brief bounded camera shake offset in logical stage coordinates.
+   * Replaces/caps amplitude cleanly so offsets never accumulate over time.
+   * @param {number} [amplitude=5] Maximum displacement in logical pixels
+   * @param {number} [duration=0.2] Effect duration in seconds
+   */
+  triggerScreenShake(amplitude = 5, duration = 0.2) {
+    if (!this._screenShakeEnabled) return;
+    const amp = clamp(Number(amplitude) || 0, 0, 12);
+    const dur = Math.max(0.04, Number(duration) || 0.2);
+    if (amp <= 0) return;
+
+    this._shakeAmplitude = Math.max(this._shakeAmplitude, amp);
+    this._shakeDuration = dur;
+    this._shakeRemaining = dur;
+  }
+
+  updateShake(dt) {
+    if (!this._screenShakeEnabled || this._shakeRemaining <= 0 || dt <= 0) {
+      if (this._shakeRemaining <= 0 || !this._screenShakeEnabled) {
+        this._shakeX = 0;
+        this._shakeY = 0;
+        this._shakeAmplitude = 0;
+      }
+      return;
+    }
+
+    this._shakeRemaining = Math.max(0, this._shakeRemaining - dt);
+    if (this._shakeRemaining <= 0) {
+      this.resetScreenShake();
+      return;
+    }
+
+    this._shakePhase += dt * 65;
+    const falloff = this._shakeRemaining / Math.max(0.001, this._shakeDuration);
+    const currentAmp = this._shakeAmplitude * falloff;
+    this._shakeX = Math.cos(this._shakePhase) * currentAmp;
+    this._shakeY = Math.sin(this._shakePhase * 1.37) * currentAmp * 0.85;
+  }
+
+  resetScreenShake() {
+    this._shakeAmplitude = 0;
+    this._shakeDuration = 0;
+    this._shakeRemaining = 0;
+    this._shakeX = 0;
+    this._shakeY = 0;
+  }
+
+  getShakeState() {
+    return {
+      enabled: this._screenShakeEnabled,
+      active: this._shakeRemaining > 0,
+      offsetX: this._shakeX,
+      offsetY: this._shakeY
+    };
   }
 
   _createEmbers(count) {
@@ -148,6 +220,12 @@ export class CanvasRenderer {
       ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
     }
 
+    const applyShake = isGameScreen && !isPaused && this._screenShakeEnabled && this._shakeRemaining > 0;
+    ctx.save();
+    if (applyShake) {
+      ctx.translate(this._shakeX, this._shakeY);
+    }
+
     this._drawFoundryBackdrop(ctx, elapsedSec);
     this._drawEmbers(ctx);
 
@@ -170,6 +248,7 @@ export class CanvasRenderer {
         isPaused
       );
     }
+    ctx.restore();
   }
 
   _drawFoundryBackdrop(ctx, elapsedSec) {
@@ -411,6 +490,7 @@ export class CanvasRenderer {
     this._previousCircuitState = null;
     this._circuitTransitionKind = 0;
     this._circuitTransitionAt = 0;
+    this.resetScreenShake();
     this.brushRenderer.reset();
     this.mirrorRenderer.reset();
     this.beamRenderer.reset();

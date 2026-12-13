@@ -6,9 +6,10 @@ import { CanvasRenderer, LOGICAL_WIDTH, LOGICAL_HEIGHT } from './render/CanvasRe
 import { CommutatorRotor } from './gameplay/CommutatorRotor.js';
 import { BrushSystem } from './gameplay/BrushSystem.js';
 import { MirrorSystem } from './gameplay/MirrorSystem.js';
-import { CircuitSimulator } from './gameplay/CircuitSimulator.js';
+import { CircuitSimulator, CircuitStates } from './gameplay/CircuitSimulator.js';
 import { BeamSystem } from './gameplay/BeamSystem.js';
-import { SlagSystem } from './gameplay/SlagSystem.js';
+import { SlagSystem, SlagStates } from './gameplay/SlagSystem.js';
+import { AudioSystem } from './audio/AudioSystem.js';
 import { ObjectiveSystem } from './gameplay/ObjectiveSystem.js';
 import { LevelTimer, DEFAULT_LEVEL_TIME_LIMIT_SEC } from './gameplay/LevelTimer.js';
 import { CollisionSystem } from './gameplay/CollisionSystem.js';
@@ -58,9 +59,13 @@ class MoltenSlagApp {
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
+    this._prevCircuitAudioState = null;
+    this._prevSlagStates = new Map();
 
     const initialSettings = this.saveManager.getSettings();
+    this.audioSystem = new AudioSystem(initialSettings);
     this.renderer.setReducedParticles(initialSettings.reducedParticles);
+    this.renderer.setScreenShake(initialSettings.screenShake);
 
     this.uiManager = new UIManager(this.stateMachine, this.eventBus, this.saveManager, {
       onTogglePause: () => this.togglePause(),
@@ -94,15 +99,34 @@ class MoltenSlagApp {
   _bindGlobalEvents() {
     this.eventBus.on('settings:changed', (settings) => {
       this.renderer.setReducedParticles(settings.reducedParticles);
+      this.renderer.setScreenShake(settings.screenShake);
+      this.audioSystem.applySettings(settings);
     });
 
-    this.eventBus.on('state:changed', ({ nextState }) => {
+    document.addEventListener('click', (event) => {
+      const target = event.target?.closest?.(
+        '.menu-shell button, .menu-shell .level-card.unlocked, .menu-shell .preview-item.unlocked, .modal-overlay button, .tutorial-panel button, .hud-actions button'
+      );
+      if (target) {
+        this.audioSystem.playMenuClick();
+      }
+    });
+
+    this.eventBus.on('state:changed', ({ prevState, nextState }) => {
       // Ensure canvas backing store matches new CSS layout dimensions on state switch
       requestAnimationFrame(() => this.renderer.resize());
       this.loop.setPaused(false);
       this.input.clearTransientState();
+      this.audioSystem.setGameplayActive(nextState === AppStates.PLAYING);
+
+      if (prevState === AppStates.PLAYING && nextState === AppStates.PAUSED) {
+        this.audioSystem.playPause(true);
+      } else if (prevState === AppStates.PAUSED && nextState === AppStates.PLAYING) {
+        this.audioSystem.playPause(false);
+      }
 
       if (nextState !== AppStates.PLAYING) {
+        this.renderer.resetScreenShake();
         this._hoveredBrushId = null;
         this._hoveredSwitchId = null;
         this.canvas.style.cursor = 'default';
@@ -176,7 +200,10 @@ class MoltenSlagApp {
       }
       const hitBrush = this.brushSystem?.getBrushAtPoint(x, y) ?? null;
       if (hitBrush) {
-        this.brushSystem.toggleBrush(hitBrush.id);
+        const engaged = this.brushSystem.toggleBrush(hitBrush.id);
+        if (engaged !== null) {
+          this.audioSystem.playBrushToggle(engaged);
+        }
         this.tutorialSystem?.recordBrushInteraction(hitBrush.id);
         this.brushSystem.update(this.activeRotor, 0);
         this._syncCircuitInstant();
@@ -188,7 +215,10 @@ class MoltenSlagApp {
         const now = performance.now();
         if (now - this._lastSwitchClickMs < 40) return;
         this._lastSwitchClickMs = now;
-        this.mirrorSystem.toggleSwitch(hitSwitch.id);
+        const rotated = this.mirrorSystem.toggleSwitch(hitSwitch.id);
+        if (rotated.length > 0) {
+          this.audioSystem.playMirrorSwitch();
+        }
         this.tutorialSystem?.recordMirrorInteraction(hitSwitch.id);
         this._syncBeamInstant();
       }
@@ -199,7 +229,10 @@ class MoltenSlagApp {
     const brushes = this.brushSystem?.getAllBrushes() ?? [];
     const brush = brushes[index];
     if (!brush || !brush.active) return false;
-    this.brushSystem.toggleBrush(brush.id);
+    const engaged = this.brushSystem.toggleBrush(brush.id);
+    if (engaged !== null) {
+      this.audioSystem.playBrushToggle(engaged);
+    }
     this.tutorialSystem?.recordBrushInteraction(brush.id);
     this.brushSystem.update(this.activeRotor, 0);
     this._syncCircuitInstant();
@@ -209,7 +242,10 @@ class MoltenSlagApp {
   _togglePrimarySwitch() {
     const sw = this.mirrorSystem?.getAllSwitches().find((item) => item.active);
     if (!sw) return false;
-    this.mirrorSystem.toggleSwitch(sw.id);
+    const rotated = this.mirrorSystem.toggleSwitch(sw.id);
+    if (rotated.length > 0) {
+      this.audioSystem.playMirrorSwitch();
+    }
     this.tutorialSystem?.recordMirrorInteraction(sw.id);
     this._syncBeamInstant();
     return true;
@@ -317,11 +353,17 @@ class MoltenSlagApp {
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
+    this._prevCircuitAudioState = this.circuitSimulator.getCircuitState().state;
+    this._prevSlagStates.clear();
+    for (const item of this.slagSystem.getAllSlag()) {
+      this._prevSlagStates.set(item.id, item.state);
+    }
     this.canvas.style.cursor = 'default';
   }
 
   _clearGameplayLevel() {
     this.renderer.resetGameplayEffects();
+    this.audioSystem.setGameplayActive(false);
     this.activeLevelConfig = null;
     this.activeRotor = null;
     this.brushSystem = null;
@@ -336,6 +378,8 @@ class MoltenSlagApp {
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
+    this._prevCircuitAudioState = null;
+    this._prevSlagStates.clear();
     this.canvas.style.cursor = 'default';
   }
 
@@ -410,6 +454,9 @@ class MoltenSlagApp {
     this._hoveredBrushId = null;
     this._hoveredSwitchId = null;
     this._lastSwitchClickMs = 0;
+    this._prevCircuitAudioState = null;
+    this._prevSlagStates.clear();
+    this.audioSystem.setGameplayActive(false);
     this.canvas.style.cursor = 'default';
     this.uiManager.updateHud({
       remainingSec: DEFAULT_LEVEL_TIME_LIMIT_SEC,
@@ -433,11 +480,15 @@ class MoltenSlagApp {
     }
     const campaignCompleted = this.saveManager.markLevelCompleted(this.session.levelId);
     this.eventBus.emit('save:updated');
+    const isFinalCampaign = this.session.levelId === 10 || campaignCompleted;
+    this.renderer.resetScreenShake();
+    this.audioSystem.setGameplayActive(false);
+    this.audioSystem.playWin(isFinalCampaign);
     this.uiManager.setWinSummary({
       levelId: this.session.levelId,
       elapsedSec: this.levelTimer ? this.levelTimer.elapsedSec : 0,
       progress: this.objectiveSystem.getProgress(),
-      campaignCompleted: this.session.levelId === 10 || campaignCompleted
+      campaignCompleted: isFinalCampaign
     });
     this.stateMachine.transition(AppStates.WIN, { pushHistory: false });
   }
@@ -447,6 +498,9 @@ class MoltenSlagApp {
       return;
     }
     const fallbackDuration = this.activeLevelConfig?.timeLimitSec ?? DEFAULT_LEVEL_TIME_LIMIT_SEC;
+    this.renderer.resetScreenShake();
+    this.audioSystem.setGameplayActive(false);
+    this.audioSystem.playLose();
     this.uiManager.setLoseSummary({
       levelId: this.session.levelId,
       elapsedSec: this.levelTimer ? this.levelTimer.elapsedSec : fallbackDuration,
@@ -463,16 +517,45 @@ class MoltenSlagApp {
     }
 
     if (state === AppStates.PLAYING) {
+      this.renderer.updateShake(dt);
       this.activeRotor?.update(dt);
       this.brushSystem?.update(this.activeRotor, dt);
       this.mirrorSystem?.update(dt);
       this.circuitSimulator?.update(this.brushSystem, dt);
       const circuitState = this.circuitSimulator?.getCircuitState() ?? null;
+      if (circuitState && circuitState.state !== this._prevCircuitAudioState) {
+        if (circuitState.state === CircuitStates.VALID_DC && this._prevCircuitAudioState !== null) {
+          this.audioSystem.playCircuitValid();
+        } else if (circuitState.state === CircuitStates.SHORT_CIRCUIT) {
+          this.renderer.triggerScreenShake(3.5, 0.16);
+        }
+        this._prevCircuitAudioState = circuitState.state;
+      }
+
       const beamState = this.beamSystem ? this.beamSystem.getBeamState() : null;
       this.beamSystem?.update(this.mirrorSystem, circuitState);
       const updatedBeamState = this.beamSystem ? this.beamSystem.getBeamState() : beamState;
       this.slagSystem?.update(dt, updatedBeamState, circuitState);
       const slagItems = this.slagSystem ? this.slagSystem.getAllSlag() : [];
+
+      let clearedThisTick = false;
+      let heatingThisTick = false;
+      for (const item of slagItems) {
+        const prevSlagState = this._prevSlagStates.get(item.id);
+        if (item.state === SlagStates.CLEARED && prevSlagState && prevSlagState !== SlagStates.CLEARED) {
+          clearedThisTick = true;
+        }
+        if (item.isHeating) {
+          heatingThisTick = true;
+        }
+        this._prevSlagStates.set(item.id, item.state);
+      }
+      if (clearedThisTick) {
+        this.audioSystem.playSlagCleared();
+        this.renderer.triggerScreenShake(5.5, 0.22);
+      } else if (heatingThisTick) {
+        this.audioSystem.playSlagHeating();
+      }
       this.collisionSystem?.detectGameplayCollisions({
         rotor: this.activeRotor,
         brushes: this.brushSystem ? this.brushSystem.getAllBrushes() : [],
