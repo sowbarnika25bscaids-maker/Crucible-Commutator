@@ -1,8 +1,10 @@
 import { CAMPAIGN_LEVELS } from '../levels/CampaignRegistry.js';
 
 const STORAGE_KEY = 'molten_slag_commutator_save_v1';
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 const MAX_PLAYABLE_LEVEL_ID = 10;
+const MAX_LEVEL_SCORE = 99999;
+const MAX_STAT_VALUE = 99999999;
 
 export const DEFAULT_SETTINGS = Object.freeze({
   masterVolume: 80,
@@ -17,6 +19,7 @@ function createDefaultLevelRecord() {
   return {
     completed: false,
     bestScore: 0,
+    lastScore: 0,
     stars: 0,
     bestTime: null,
     bestPerformance: 0
@@ -37,9 +40,13 @@ export function createDefaultSaveData() {
     stats: {
       totalRuns: 0,
       totalWins: 0,
+      totalFailedRuns: 0,
       totalBlackouts: 0,
       totalScore: 0,
+      latestRunScore: 0,
       bestPerformance: 0,
+      totalSlagCleared: 0,
+      totalDcDeliveredSec: 0,
       totalDcDelivered: 0,
       totalSwitchesToggled: 0,
       totalBrushRepositions: 0
@@ -88,10 +95,11 @@ export class SaveManager {
           }
           mergedLevels[lvl.id] = {
             completed,
-            bestScore: Number.isFinite(incoming.bestScore) ? Math.max(0, incoming.bestScore) : 0,
-            stars: Number.isFinite(incoming.stars) ? Math.min(3, Math.max(0, incoming.stars)) : 0,
-            bestTime: Number.isFinite(incoming.bestTime) && incoming.bestTime >= 0 ? incoming.bestTime : null,
-            bestPerformance: Number.isFinite(incoming.bestPerformance) ? Math.max(0, incoming.bestPerformance) : 0
+            bestScore: this._clampInt(incoming.bestScore, 0, MAX_LEVEL_SCORE),
+            lastScore: this._clampInt(incoming.lastScore, 0, MAX_LEVEL_SCORE),
+            stars: Number.isFinite(incoming.stars) ? Math.min(3, Math.max(0, Math.round(incoming.stars))) : 0,
+            bestTime: Number.isFinite(incoming.bestTime) && incoming.bestTime >= 0 ? Math.round(incoming.bestTime * 100) / 100 : null,
+            bestPerformance: this._clampPct(incoming.bestPerformance, 0)
           };
         }
       }
@@ -132,12 +140,29 @@ export class SaveManager {
           : DEFAULT_SETTINGS.showControlHints
       },
       stats: {
-        totalRuns: this._nonNegInt(parsed.stats?.totalRuns),
+        totalRuns: (() => {
+          const wins = this._nonNegInt(parsed.stats?.totalWins);
+          const fails = this._nonNegInt(parsed.stats?.totalFailedRuns ?? parsed.stats?.totalBlackouts);
+          return Math.max(this._nonNegInt(parsed.stats?.totalRuns), wins + fails);
+        })(),
         totalWins: this._nonNegInt(parsed.stats?.totalWins),
-        totalBlackouts: this._nonNegInt(parsed.stats?.totalBlackouts),
+        totalFailedRuns: this._nonNegInt(parsed.stats?.totalFailedRuns ?? parsed.stats?.totalBlackouts),
+        totalBlackouts: this._nonNegInt(parsed.stats?.totalFailedRuns ?? parsed.stats?.totalBlackouts),
         totalScore: this._nonNegInt(parsed.stats?.totalScore),
-        bestPerformance: this._nonNegInt(parsed.stats?.bestPerformance),
-        totalDcDelivered: this._nonNegInt(parsed.stats?.totalDcDelivered),
+        latestRunScore: this._clampInt(parsed.stats?.latestRunScore, 0, MAX_LEVEL_SCORE),
+        bestPerformance: (() => {
+          let maxPerf = this._clampPct(parsed.stats?.bestPerformance, 0);
+          for (const lvl of CAMPAIGN_LEVELS) {
+            maxPerf = Math.max(maxPerf, mergedLevels[lvl.id].bestPerformance);
+          }
+          return maxPerf;
+        })(),
+        totalSlagCleared: this._nonNegInt(parsed.stats?.totalSlagCleared),
+        totalDcDeliveredSec: (() => {
+          const raw = Number(parsed.stats?.totalDcDeliveredSec ?? parsed.stats?.totalDcDelivered);
+          return Number.isFinite(raw) ? Math.min(MAX_STAT_VALUE, Math.max(0, Math.round(raw * 10) / 10)) : 0;
+        })(),
+        totalDcDelivered: this._nonNegInt(parsed.stats?.totalDcDelivered ?? parsed.stats?.totalDcDeliveredSec),
         totalSwitchesToggled: this._nonNegInt(parsed.stats?.totalSwitchesToggled),
         totalBrushRepositions: this._nonNegInt(parsed.stats?.totalBrushRepositions)
       },
@@ -149,8 +174,12 @@ export class SaveManager {
     return Number.isFinite(val) ? Math.min(100, Math.max(0, Math.round(val))) : def;
   }
 
+  _clampInt(val, min, max) {
+    return Number.isFinite(val) ? Math.min(max, Math.max(min, Math.round(val))) : min;
+  }
+
   _nonNegInt(val) {
-    return Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0;
+    return Number.isFinite(val) ? Math.min(MAX_STAT_VALUE, Math.max(0, Math.round(val))) : 0;
   }
 
   _persist(data = this.data) {
@@ -234,35 +263,191 @@ export class SaveManager {
     return Boolean(this.data.campaignCompleted);
   }
 
+  /** Record that a new gameplay shift/attempt was started (launch or restart). */
+  recordRunStarted() {
+    this.data.stats.totalRuns = Math.min(MAX_STAT_VALUE, this.data.stats.totalRuns + 1);
+    this._persist();
+  }
+
+  /**
+   * Persist completed level score, stars, progression unlock, and lifetime stats.
+   * Never overwrites a higher score/star rating with a lower score/star rating.
+   * @param {Object} params
+   * @returns {Object} Summary for Win Screen display
+   */
+  recordRunWin({ levelId, evaluation }) {
+    const numericId = Number(levelId);
+    if (!Number.isInteger(numericId) || numericId < 1 || numericId > MAX_PLAYABLE_LEVEL_ID || !evaluation) {
+      return null;
+    }
+
+    const rec = this.data.levels[numericId] ?? createDefaultLevelRecord();
+    const previousBestScore = rec.bestScore;
+    const isNewBest = evaluation.score > previousBestScore;
+
+    rec.completed = true;
+    rec.lastScore = this._clampInt(evaluation.score, 0, MAX_LEVEL_SCORE);
+    rec.bestScore = Math.max(previousBestScore, rec.lastScore);
+    rec.stars = Math.max(rec.stars, this._clampInt(evaluation.stars, 0, 3));
+    rec.bestPerformance = Math.max(rec.bestPerformance, this._clampPct(evaluation.performancePct, 0));
+    if (Number.isFinite(evaluation.elapsedSec) && evaluation.elapsedSec >= 0) {
+      const roundedElapsed = Math.round(evaluation.elapsedSec * 100) / 100;
+      rec.bestTime = rec.bestTime === null ? roundedElapsed : Math.min(rec.bestTime, roundedElapsed);
+    }
+    this.data.levels[numericId] = rec;
+
+    if (numericId < MAX_PLAYABLE_LEVEL_ID && this.data.unlockedLevel < numericId + 1) {
+      this.data.unlockedLevel = numericId + 1;
+    }
+    if (numericId === MAX_PLAYABLE_LEVEL_ID) {
+      this.data.campaignCompleted = true;
+    }
+
+    const st = this.data.stats;
+    st.totalWins = Math.min(MAX_STAT_VALUE, st.totalWins + 1);
+    st.totalRuns = Math.max(st.totalRuns, st.totalWins + st.totalFailedRuns);
+    st.latestRunScore = rec.lastScore;
+    st.totalScore = Math.min(MAX_STAT_VALUE, st.totalScore + rec.lastScore);
+    st.bestPerformance = Math.max(st.bestPerformance, rec.bestPerformance);
+    st.totalSlagCleared = Math.min(MAX_STAT_VALUE, st.totalSlagCleared + this._nonNegInt(evaluation.clearedSlagCount));
+    st.totalDcDeliveredSec = Math.min(
+      MAX_STAT_VALUE,
+      Math.round((st.totalDcDeliveredSec + Math.max(0, Number(evaluation.validDcDuration) || 0)) * 10) / 10
+    );
+    st.totalDcDelivered = Math.round(st.totalDcDeliveredSec);
+    st.totalBrushRepositions = Math.min(
+      MAX_STAT_VALUE,
+      st.totalBrushRepositions + this._nonNegInt(evaluation.brushRepositions)
+    );
+    st.totalSwitchesToggled = Math.min(
+      MAX_STAT_VALUE,
+      st.totalSwitchesToggled + this._nonNegInt(evaluation.switchesToggled)
+    );
+
+    this._persist();
+    return {
+      previousBestScore,
+      isNewBest,
+      bestScore: rec.bestScore,
+      stars: rec.stars,
+      campaignCompleted: Boolean(this.data.campaignCompleted)
+    };
+  }
+
+  /**
+   * Persist failed shift telemetry (time expired). Awards zero score and zero stars.
+   */
+  recordRunLoss({ slagCleared = 0, validDcDuration = 0, brushRepositions = 0, switchesToggled = 0 } = {}) {
+    const st = this.data.stats;
+    st.totalFailedRuns = Math.min(MAX_STAT_VALUE, st.totalFailedRuns + 1);
+    st.totalBlackouts = st.totalFailedRuns;
+    st.totalRuns = Math.max(st.totalRuns, st.totalWins + st.totalFailedRuns);
+    st.latestRunScore = 0;
+    this._accumulateActivityTelemetry({ slagCleared, validDcDuration, brushRepositions, switchesToggled });
+    this._persist();
+  }
+
+  /**
+   * Persist telemetry from an abandoned/restarted mid-level attempt without awarding score or win/loss counts.
+   */
+  recordRunAbandon({ slagCleared = 0, validDcDuration = 0, brushRepositions = 0, switchesToggled = 0 } = {}) {
+    this._accumulateActivityTelemetry({ slagCleared, validDcDuration, brushRepositions, switchesToggled });
+    this._persist();
+  }
+
+  _accumulateActivityTelemetry({ slagCleared = 0, validDcDuration = 0, brushRepositions = 0, switchesToggled = 0 } = {}) {
+    const st = this.data.stats;
+    st.totalSlagCleared = Math.min(MAX_STAT_VALUE, st.totalSlagCleared + this._nonNegInt(slagCleared));
+    st.totalDcDeliveredSec = Math.min(
+      MAX_STAT_VALUE,
+      Math.round((st.totalDcDeliveredSec + Math.max(0, Number(validDcDuration) || 0)) * 10) / 10
+    );
+    st.totalDcDelivered = Math.round(st.totalDcDeliveredSec);
+    st.totalBrushRepositions = Math.min(
+      MAX_STAT_VALUE,
+      st.totalBrushRepositions + this._nonNegInt(brushRepositions)
+    );
+    st.totalSwitchesToggled = Math.min(
+      MAX_STAT_VALUE,
+      st.totalSwitchesToggled + this._nonNegInt(switchesToggled)
+    );
+  }
+
   getLevelRecord(levelId) {
     return this.data.levels[levelId] ?? createDefaultLevelRecord();
   }
 
   getDashboardSummary() {
     let completedCount = 0;
-    let totalBestScore = 0;
+    let totalCampaignScore = 0;
+    let totalStars = 0;
     let bestPerformance = 0;
 
     for (const lvl of CAMPAIGN_LEVELS) {
       const rec = this.getLevelRecord(lvl.id);
       if (rec.completed) completedCount += 1;
-      totalBestScore += rec.bestScore;
+      totalCampaignScore += rec.bestScore;
+      totalStars += rec.stars;
       if (rec.bestPerformance > bestPerformance) {
         bestPerformance = rec.bestPerformance;
       }
     }
 
+    const totalLevels = CAMPAIGN_LEVELS.length;
     return {
-      totalLevels: CAMPAIGN_LEVELS.length,
+      totalLevels,
       completedCount,
-      totalScore: Math.max(totalBestScore, this.data.stats.totalScore),
-      bestPerformance,
-      unlockedLevel: this.data.unlockedLevel
+      completionPct: Math.round((completedCount / totalLevels) * 100),
+      totalStars,
+      maxStars: totalLevels * 3,
+      totalScore: totalCampaignScore,
+      totalCampaignScore,
+      lifetimeScore: this.data.stats.totalScore,
+      bestPerformance: Math.max(bestPerformance, this.data.stats.bestPerformance),
+      unlockedLevel: this.data.unlockedLevel,
+      campaignCompleted: Boolean(this.data.campaignCompleted)
     };
   }
 
   getStats() {
-    return { ...this.data.stats };
+    let completedCount = 0;
+    let totalStars = 0;
+    let totalCampaignScore = 0;
+    let bestIndividualScore = 0;
+    let bestScoreHall = null;
+    let bestPerfHall = null;
+    let bestPerfPct = 0;
+
+    for (const lvl of CAMPAIGN_LEVELS) {
+      const rec = this.getLevelRecord(lvl.id);
+      if (rec.completed) completedCount += 1;
+      totalStars += rec.stars;
+      totalCampaignScore += rec.bestScore;
+      if (rec.bestScore > bestIndividualScore) {
+        bestIndividualScore = rec.bestScore;
+        bestScoreHall = lvl;
+      }
+      if (rec.bestPerformance > bestPerfPct) {
+        bestPerfPct = rec.bestPerformance;
+        bestPerfHall = lvl;
+      }
+    }
+
+    return {
+      ...this.data.stats,
+      completedCount,
+      totalLevels: CAMPAIGN_LEVELS.length,
+      totalStars,
+      maxStars: CAMPAIGN_LEVELS.length * 3,
+      totalCampaignScore,
+      bestIndividualScore,
+      bestScoreHallCode: bestScoreHall ? bestScoreHall.code : null,
+      bestScoreHallName: bestScoreHall ? bestScoreHall.name : null,
+      bestPerformingPct: bestPerfPct,
+      bestPerfHallCode: bestPerfHall ? bestPerfHall.code : null,
+      bestPerfHallName: bestPerfHall ? bestPerfHall.name : null,
+      campaignCompleted: Boolean(this.data.campaignCompleted)
+    };
   }
 
   resetStats() {

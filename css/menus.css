@@ -256,32 +256,40 @@
 
 .dash-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  margin-bottom: var(--space-5);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .dash-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .kpi-card {
-  padding: 14px;
+  padding: 12px;
   background: var(--bg-recessed);
   border: 1px solid var(--border-steel);
   border-radius: var(--radius-sm);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
 }
 
 .kpi-label {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.1em;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
   color: var(--text-muted);
 }
 
 .kpi-value {
   font-family: var(--font-display);
-  font-size: 1.35rem;
-  letter-spacing: 0.04em;
+  font-size: 1.18rem;
+  letter-spacing: 0.03em;
+  overflow-wrap: anywhere;
 }
 
 .dash-cta-row {
@@ -635,11 +643,24 @@ input[type="range"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
   padding: 10px 14px;
   background: var(--bg-recessed);
   border: 1px solid var(--border-steel);
   border-radius: var(--radius-sm);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
+}
+
+.hall-stat-metrics {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.hall-stat-stars {
+  color: var(--amber-heat);
 }
 
 /* ---------------- HOW TO PLAY & CREDITS ---------------- */

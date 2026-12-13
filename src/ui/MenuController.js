@@ -83,23 +83,26 @@ export class MenuController {
     const progressFill = document.getElementById('dash-progress-fill');
     const progressWrap = document.getElementById('dash-progress-bar-wrap');
     const completedEl = document.getElementById('dash-levels-completed');
+    const totalStarsEl = document.getElementById('dash-total-stars');
     const totalScoreEl = document.getElementById('dash-total-score');
+    const completionPctEl = document.getElementById('dash-completion-pct');
     const bestPerfEl = document.getElementById('dash-best-performance');
     const unlockedEl = document.getElementById('dash-unlocked-level');
     const continueSub = document.getElementById('dash-continue-sub');
 
     if (progressText) {
-      progressText.textContent = `${summary.completedCount} / ${summary.totalLevels}`;
+      progressText.textContent = `${summary.completedCount} / ${summary.totalLevels} (${summary.completionPct}%)`;
     }
     if (progressFill) {
-      const pct = (summary.completedCount / summary.totalLevels) * 100;
-      progressFill.style.width = `${pct}%`;
+      progressFill.style.width = `${summary.completionPct}%`;
     }
     if (progressWrap) {
       progressWrap.setAttribute('aria-valuenow', String(summary.completedCount));
     }
-    if (completedEl) completedEl.textContent = String(summary.completedCount);
-    if (totalScoreEl) totalScoreEl.textContent = summary.totalScore.toLocaleString();
+    if (completedEl) completedEl.textContent = `${summary.completedCount} / ${summary.totalLevels}`;
+    if (totalStarsEl) totalStarsEl.textContent = `${summary.totalStars} / ${summary.maxStars}`;
+    if (totalScoreEl) totalScoreEl.textContent = summary.totalCampaignScore.toLocaleString();
+    if (completionPctEl) completionPctEl.textContent = `${summary.completionPct}%`;
     if (bestPerfEl) {
       bestPerfEl.textContent = summary.bestPerformance > 0 ? `${summary.bestPerformance}%` : '—';
     }
@@ -131,7 +134,8 @@ export class MenuController {
 
       const meta = document.createElement('div');
       meta.className = 'preview-item-meta';
-      meta.textContent = `${lvl.difficulty} • Best: ${record.bestScore > 0 ? record.bestScore.toLocaleString() : '—'}`;
+      const starStr = `${'★'.repeat(record.stars)}${'☆'.repeat(3 - record.stars)}`;
+      meta.textContent = `${lvl.difficulty} • ${starStr} • Best: ${record.bestScore > 0 ? record.bestScore.toLocaleString() : '—'}`;
       info.append(title, meta);
 
       const badge = document.createElement('span');

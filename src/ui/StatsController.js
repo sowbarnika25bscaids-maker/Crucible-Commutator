@@ -27,6 +27,7 @@ export class StatsController {
         this.render();
       }
     });
+    this.eventBus.on('save:updated', () => this.render());
 
     this.render();
   }
@@ -35,15 +36,33 @@ export class StatsController {
     const stats = this.saveManager.getStats();
 
     if (this.kpiGrid) {
+      const campaignStatus = stats.campaignCompleted
+        ? `COMPLETE (${stats.completedCount}/${stats.totalLevels})`
+        : stats.completedCount > 0
+          ? `IN PROGRESS (${stats.completedCount}/${stats.totalLevels})`
+          : 'NOT STARTED';
+
+      const bestLevelScoreLabel = stats.bestIndividualScore > 0
+        ? `${stats.bestIndividualScore.toLocaleString()} (${stats.bestScoreHallCode})`
+        : '0';
+
+      const bestPerfLevelLabel = stats.bestPerfHallCode
+        ? `${stats.bestPerfHallCode} (${stats.bestPerformingPct}%)`
+        : '—';
+
       const kpis = [
-        { label: 'TOTAL SHIFTS RUN', value: stats.totalRuns.toLocaleString() },
-        { label: 'HALLS CLEARED', value: stats.totalWins.toLocaleString() },
-        { label: 'DC BLACKOUTS', value: stats.totalBlackouts.toLocaleString() },
-        { label: 'CUMULATIVE SCORE', value: stats.totalScore.toLocaleString(), accent: 'cyan' },
-        { label: 'BEST PERFORMANCE', value: stats.bestPerformance > 0 ? `${stats.bestPerformance}%` : '—', accent: 'amber' },
-        { label: 'TOTAL DC DELIVERED', value: `${stats.totalDcDelivered.toLocaleString()} kAh` },
-        { label: 'SWITCHES TOGGLED', value: stats.totalSwitchesToggled.toLocaleString() },
-        { label: 'BRUSH REPOSITIONS', value: stats.totalBrushRepositions.toLocaleString() }
+        { label: 'TOTAL RUNS', value: stats.totalRuns.toLocaleString() },
+        { label: 'TOTAL WINS', value: stats.totalWins.toLocaleString(), accent: 'cyan' },
+        { label: 'FAILED RUNS', value: stats.totalFailedRuns.toLocaleString() },
+        { label: 'SLAG CLEARED', value: stats.totalSlagCleared.toLocaleString() },
+        { label: 'LIFETIME SCORE', value: stats.totalScore.toLocaleString(), accent: 'cyan' },
+        { label: 'TOTAL STARS', value: `${stats.totalStars} / ${stats.maxStars}`, accent: 'amber' },
+        { label: 'BEST PERFORMING HALL', value: bestPerfLevelLabel, accent: 'amber' },
+        { label: 'BEST LEVEL SCORE', value: bestLevelScoreLabel, accent: 'cyan' },
+        { label: 'MIRROR SWITCHES', value: stats.totalSwitchesToggled.toLocaleString() },
+        { label: 'BRUSH REPOSITIONS', value: stats.totalBrushRepositions.toLocaleString() },
+        { label: 'VALID DC DELIVERED', value: `${stats.totalDcDeliveredSec.toFixed(1)}s` },
+        { label: 'CAMPAIGN STATUS', value: campaignStatus, accent: stats.campaignCompleted ? 'cyan' : '' }
       ];
 
       this.kpiGrid.innerHTML = '';
@@ -75,11 +94,18 @@ export class StatsController {
         left.textContent = `${lvl.code} — ${lvl.name}`;
 
         const right = document.createElement('span');
-        right.className = 'mono';
-        const scoreStr = rec.bestScore > 0 ? rec.bestScore.toLocaleString() : '0';
-        const starStr = `${rec.stars}/3 ★`;
-        right.textContent = `${scoreStr} • ${starStr}`;
+        right.className = 'mono hall-stat-metrics';
+        const bestStr = rec.bestScore > 0 ? rec.bestScore.toLocaleString() : '0';
+        const lastStr = rec.lastScore > 0 ? rec.lastScore.toLocaleString() : '0';
+        const perfStr = rec.bestPerformance > 0 ? `${rec.bestPerformance}%` : '—';
+        const starStr = `${'★'.repeat(rec.stars)}${'☆'.repeat(3 - rec.stars)}`;
 
+        const textNode = document.createTextNode(`BEST ${bestStr} • LAST ${lastStr} • ${perfStr} • `);
+        const starSpan = document.createElement('span');
+        starSpan.className = 'hall-stat-stars';
+        starSpan.textContent = starStr;
+
+        right.append(textNode, starSpan);
         row.append(left, right);
         this.hallList.appendChild(row);
       }

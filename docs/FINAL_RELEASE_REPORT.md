@@ -36,6 +36,7 @@ The project delivers all **10 campaign halls** driven by a schema-validated data
 7. **Objectives & Countdown (`ObjectiveSystem.js`, `LevelTimer.js`):** Evaluates `VALID_DC` and required `CLEARED` slag targets; triggers `WIN` on full completion or `LOSE` (`TIME EXPIRED`) when the timer reaches `0`.
 8. **Guided Tutorial (`TutorialSystem.js`):** Non-blocking step-by-step foundry banner shown on Level 1 when tutorial hints are enabled.
 9. **Audio & Visual Feedback (`AudioSystem.js`, `CanvasRenderer.js`):** Procedural Web Audio SFX (menu clicks, brush toggle, mirror rotation, circuit lock-in, throttled slag heating, slag clearing, pause/resume, win/campaign complete, lose), state-gated ambient foundry rumble/hum, and bounded camera Screen Shake feedback driven by `Settings`.
+10. **Scoring, Star Ratings & Lifetime Statistics (`ScoringSystem.js`, `SaveManager.js`):** Telemetry-based live HUD score and level evaluation (completion base, slag cleared, capped DC delivery, remaining-time bonus, stability/control efficiency), fair 1–3 star performance ratings (`30` campaign stars), WIN personal-best summary, live Dashboard campaign/star metrics, and full 12-card Statistics screen with v1→v2 save migration.
 
 ---
 
@@ -95,7 +96,7 @@ Open `http://127.0.0.1:8080` in Chrome, Edge, or Firefox.
 ## 8. Phase 30–32 Verification Summary
 
 - **Syntax & Static Integrity:** `node --check` passed on all source and test `.js`/`.mjs` files (`src/` and `tests/`); static ES import scan verified zero broken imports; `git diff --check` passed cleanly.
-- **Automated Node Regression Suites (`1/60s` fixed timestep + mocks):** [campaign_regression.mjs](file:///d:/Crucible-Commutator/tests/campaign_regression.mjs) verifies all 10 levels require player input (`zeroInputWon === false`), pass `LevelSchema` validation, complete before timer expiration (`12.52s`–`87.45s`), reject `loadLevel(11)`, and maintain `SaveManager` progression. [feedback_regression.mjs](file:///d:/Crucible-Commutator/tests/feedback_regression.mjs) verifies `AudioSystem` gain/muting/loop deduplication/cooldown gating/fallback safety and `CanvasRenderer` Screen Shake behavior.
+- **Deterministic Node Regression Suites (`1/60s` fixed timestep + mocks):** [campaign_regression.mjs](file:///d:/Crucible-Commutator/tests/campaign_regression.mjs), [feedback_regression.mjs](file:///d:/Crucible-Commutator/tests/feedback_regression.mjs), and [scoring_regression.mjs](file:///d:/Crucible-Commutator/tests/scoring_regression.mjs) verify all 10 levels, audio/shake systems, scoring formulas, 3-star thresholds, lifetime statistics, v1→v2 save migration, malformed save recovery, and Level 11 rejection.
 - **Live Browser Verification (Headless Chrome):**
   - Full genuine 10-hall real-time Chrome campaign walkthrough (`00:12.5` Hall 1 through `01:28.5` Hall 10) plus natural `120s` Level 1 `TIME EXPIRED` (`LOSE`) & `RETRY LEVEL` verification.
   - Full 10-level × 3-viewport layout matrix (`1280×720`, `1440×900`, `390×844` emulation) confirmed zero horizontal overflow, zero top-HUD overlap across all 10 halls (`clusterRight: 653–670px` clear of top targets), above-the-fold `Settings` controls at `1280×720`, and non-overlapping HUD/canvas regions.
@@ -107,6 +108,5 @@ Open `http://127.0.0.1:8080` in Chrome, Edge, or Firefox.
 
 The following items visible in UI views or broader roadmap specs remain outside the current implementation scope:
 
-1. **Scoring, Stars & Lifetime Stats:** `session.score` stays `0`, and dashboard/statistics fields (`bestScore`, `stars`, `bestPerformance`, `totalRuns`, `totalWins`, `totalBlackouts`, `totalScore`, `totalDcDelivered`, `totalSwitchesToggled`, `totalBrushRepositions`) remain display/storage placeholders; only campaign progression (`unlockedLevel`, `levels[id].completed`, `campaignCompleted`) and settings persist across shifts.
-2. **Achievements, Multi-Rotor/Multi-Mirror & Blackout Failure:** Achievements/rewards, custom keybind remapping UI, multi-rotor/multi-mirror configurations, and zero-stability blackout loss mechanics are outside the current 10-hall scope.
-3. **Physical Mobile Hardware:** Mobile checks used Chrome DevTools `390×844` viewport emulation rather than physical handheld devices.
+1. **Achievements, Multi-Rotor/Multi-Mirror & Blackout Failure:** Achievements/rewards, custom keybind remapping UI, online accounts/leaderboards, multi-rotor/multi-mirror configurations, and zero-stability blackout loss mechanics remain outside current scope.
+2. **Physical Mobile Hardware:** Mobile checks used Chrome DevTools `390×844` viewport emulation rather than physical handheld devices.

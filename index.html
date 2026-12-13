@@ -164,11 +164,28 @@
           <h2 id="win-title" class="panel-title">LEVEL 1 COMPLETE</h2>
         </div>
         <p class="panel-subtitle" id="win-level-subtitle">HALL 01 — Crucible Bay Alpha</p>
+        <div id="win-new-best-badge" class="win-new-best-badge hidden">NEW PERSONAL BEST</div>
         <p id="win-message" class="win-message">Direct current stabilized and crusted slag cleared.</p>
         <div class="win-summary-grid">
           <div class="win-stat-box">
-            <span class="hud-label">COMPLETION TIME</span>
+            <span class="hud-label">LEVEL SCORE</span>
+            <strong id="win-score" class="hud-value mono cyan">0</strong>
+          </div>
+          <div class="win-stat-box">
+            <span class="hud-label">STARS EARNED</span>
+            <strong id="win-stars" class="hud-value mono amber">&#9734;&#9734;&#9734;</strong>
+          </div>
+          <div class="win-stat-box">
+            <span class="hud-label">PREVIOUS BEST</span>
+            <strong id="win-prev-best-score" class="hud-value mono">&mdash;</strong>
+          </div>
+          <div class="win-stat-box">
+            <span class="hud-label">TIME TAKEN</span>
             <strong id="win-completion-time" class="hud-value mono cyan">00:00.0</strong>
+          </div>
+          <div class="win-stat-box">
+            <span class="hud-label">TIME REMAINING</span>
+            <strong id="win-time-remaining" class="hud-value mono">00:00.0</strong>
           </div>
           <div class="win-stat-box">
             <span class="hud-label">OBJECTIVES</span>
@@ -308,11 +325,19 @@
             <div class="dash-kpi-grid">
               <div class="kpi-card">
                 <span class="kpi-label">LEVELS COMPLETED</span>
-                <strong id="dash-levels-completed" class="kpi-value mono">0</strong>
+                <strong id="dash-levels-completed" class="kpi-value mono">0 / 10</strong>
               </div>
               <div class="kpi-card">
-                <span class="kpi-label">TOTAL SCORE</span>
+                <span class="kpi-label">TOTAL STARS</span>
+                <strong id="dash-total-stars" class="kpi-value mono amber">0 / 30</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">CAMPAIGN SCORE</span>
                 <strong id="dash-total-score" class="kpi-value mono cyan">0</strong>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">COMPLETION RATE</span>
+                <strong id="dash-completion-pct" class="kpi-value mono">0%</strong>
               </div>
               <div class="kpi-card">
                 <span class="kpi-label">BEST PERFORMANCE</span>

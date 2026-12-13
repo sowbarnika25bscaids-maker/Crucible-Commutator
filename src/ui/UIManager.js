@@ -67,8 +67,13 @@ export class UIManager {
     this.winTag = document.getElementById('win-tag');
     this.winTitle = document.getElementById('win-title');
     this.winLevelSubtitle = document.getElementById('win-level-subtitle');
+    this.winNewBestBadge = document.getElementById('win-new-best-badge');
     this.winMessage = document.getElementById('win-message');
+    this.winScore = document.getElementById('win-score');
+    this.winStars = document.getElementById('win-stars');
+    this.winPrevBestScore = document.getElementById('win-prev-best-score');
     this.winCompletionTime = document.getElementById('win-completion-time');
+    this.winTimeRemaining = document.getElementById('win-time-remaining');
     this.winObjectivesSummary = document.getElementById('win-objectives-summary');
     this.loseLevelSubtitle = document.getElementById('lose-level-subtitle');
     this.loseElapsedTime = document.getElementById('lose-elapsed-time');
@@ -352,7 +357,7 @@ export class UIManager {
       this.hudTimerCard.classList.toggle('low-time', Boolean(isLowTime));
     }
     if (this.hudScore) {
-      this.hudScore.textContent = String(score).padStart(6, '0');
+      this.hudScore.textContent = Math.max(0, Math.round(Number(score) || 0)).toLocaleString();
     }
     if (this.hudPointerCoords && pointer) {
       this.hudPointerCoords.textContent = `${Math.round(pointer.x)}, ${Math.round(pointer.y)}`;
@@ -465,9 +470,21 @@ export class UIManager {
   }
 
   /** Populate WIN summary modal before transitioning into WIN state. */
-  setWinSummary({ levelId, elapsedSec, progress, campaignCompleted = false }) {
+  setWinSummary({
+    levelId,
+    score = 0,
+    stars = 1,
+    previousBestScore = 0,
+    isNewBest = false,
+    elapsedSec = 0,
+    remainingSec = 0,
+    progress = null,
+    campaignCompleted = false
+  }) {
     const meta = getLevelMeta(levelId);
     const isFinalCampaign = Number(levelId) === 10 && campaignCompleted;
+    const clampedStars = Math.min(3, Math.max(0, Math.round(Number(stars) || 0)));
+
     if (this.winTag) {
       this.winTag.textContent = isFinalCampaign ? 'ALL 10 FOUNDRY HALLS CLEARED' : 'FOUNDRY HALL CLEARED';
     }
@@ -477,13 +494,28 @@ export class UIManager {
     if (this.winLevelSubtitle) {
       this.winLevelSubtitle.textContent = `${meta.code} — ${meta.name}`;
     }
+    if (this.winNewBestBadge) {
+      this.winNewBestBadge.classList.toggle('hidden', !isNewBest);
+    }
     if (this.winMessage) {
       this.winMessage.textContent = isFinalCampaign
         ? 'Final foundry stabilized and all 10 campaign halls cleared.'
         : 'Direct current stabilized and crusted slag cleared.';
     }
+    if (this.winScore) {
+      this.winScore.textContent = Math.max(0, Math.round(Number(score) || 0)).toLocaleString();
+    }
+    if (this.winStars) {
+      this.winStars.textContent = `${'★'.repeat(clampedStars)}${'☆'.repeat(3 - clampedStars)} (${clampedStars}/3)`;
+    }
+    if (this.winPrevBestScore) {
+      this.winPrevBestScore.textContent = previousBestScore > 0 ? previousBestScore.toLocaleString() : '—';
+    }
     if (this.winCompletionTime) {
       this.winCompletionTime.textContent = this._formatTimer(elapsedSec);
+    }
+    if (this.winTimeRemaining) {
+      this.winTimeRemaining.textContent = this._formatTimer(remainingSec);
     }
     if (this.winObjectivesSummary && progress) {
       this.winObjectivesSummary.textContent = `${progress.completedCount} / ${progress.totalCount}`;
