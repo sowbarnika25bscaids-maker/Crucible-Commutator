@@ -100,8 +100,7 @@ export class TutorialSystem {
         this.stage = TutorialStages.MIRROR_CONTROLS;
       }
     } else if (this.stage === TutorialStages.MIRROR_CONTROLS) {
-      if (this._mirrorInteractions.has('switch-1') ||
-          (beamState?.reflectionCount ?? 0) > 0) {
+      if (this._mirrorInteractions.has('switch-1')) {
         this.stage = TutorialStages.BEAM_REFLECTION;
       }
     } else if (this.stage === TutorialStages.BEAM_REFLECTION) {
